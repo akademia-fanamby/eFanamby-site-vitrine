@@ -9,12 +9,12 @@ import { getVitrineContent, usesVitrineBackend, type VitrineContact } from "./vi
 export type PageProps = { params: Promise<{ lang: string }> };
 
 /** Langue et textes de la page (404 si la langue est inconnue). */
-export async function loadPage(params: PageProps["params"], page?: PageKey): Promise<{ lang: Locale; t: Messages; contacts?: VitrineContact[] }> {
+export async function loadPage(params: PageProps["params"], page: PageKey): Promise<{ lang: Locale; t: Messages; contacts?: VitrineContact[] }> {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   if (!usesVitrineBackend()) return { lang, t: await getStaticMessages(lang) };
   const content = await getVitrineContent(lang);
-  if (!content || (page && !content.pages.some(({ key }) => key === page))) notFound();
+  if (!content?.pages.some(({ key }) => key === page)) notFound();
   return { lang, t: content.messages, contacts: content.contacts };
 }
 
