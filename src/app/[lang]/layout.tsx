@@ -7,6 +7,7 @@ import { Header } from "@/components/layout/header";
 import { ScrollReveal } from "@/components/layout/scroll-reveal";
 import { LIVE_LOCALES, LOCALES, LOCALE_INFO, hasLocale, isOpen } from "@/i18n/config";
 import { getMessages } from "@/i18n/dictionaries";
+import { getVitrineContent, usesVitrineBackend } from "@/lib/vitrine-backend";
 import { SITE_URL } from "@/lib/site";
 
 export const dynamicParams = false;
@@ -37,6 +38,7 @@ export default async function RootLayout({ children, params }: { children: React
   const { lang } = await params;
   if (!hasLocale(lang) || !isOpen(lang)) notFound();
   const t = await getMessages(lang);
+  const content = usesVitrineBackend() ? await getVitrineContent(lang) : null;
 
   // suppressHydrationWarning : des extensions de navigateur ajoutent des attributs sur <html> avant l'hydratation.
   // data-scroll-behavior : Next le demande quand le CSS met scroll-behavior: smooth sur <html> (globals.css).
@@ -46,14 +48,14 @@ export default async function RootLayout({ children, params }: { children: React
         <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-green focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-navy">
           {t.common.skip}
         </a>
-        <Header locale={lang} t={t} />
+        <Header locale={lang} t={t} menu={content?.menu} databaseLanguages={content?.languages} />
         {/* Le fond de <body> est marine (voir globals.css) : c'est la couleur que Safari iPhone étend sous le pied de page.
             La menthe est portée par ce conteneur, qui s'arrête exactement en bas du pied de page. */}
         <div className="page-body flex flex-1 flex-col">
           <main id="contenu" className="flex-1">
             {children}
           </main>
-          <Footer locale={lang} t={t} />
+          <Footer locale={lang} t={t} contacts={content?.contacts} menu={content?.menu} />
         </div>
         <ScrollReveal />
       </body>

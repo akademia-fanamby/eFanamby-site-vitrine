@@ -2,26 +2,29 @@ import Link from "next/link";
 import type { Locale } from "@/i18n/config";
 import type { Messages } from "@/i18n/types";
 import { path } from "@/lib/paths";
+import type { VitrineContact, VitrineMenuItem } from "@/lib/vitrine-backend";
 import { CONTACT } from "@/lib/site";
 import { FacebookFill, LinkedinFill } from "../icons";
 import { Logo } from "../logo";
 
-export function Footer({ locale, t }: { locale: Locale; t: Messages }) {
-  const links = [
+export function Footer({ locale, t, contacts, menu }: { locale: Locale; t: Messages; contacts?: VitrineContact[]; menu?: VitrineMenuItem[] }) {
+  const links = menu ? menu.filter(({ placement }) => placement === "pied") : [
     { href: path(locale, "features"), label: t.nav.features },
     { href: path(locale, "pricing"), label: t.nav.pricing },
     { href: path(locale, "references"), label: t.nav.references },
     { href: path(locale, "contact"), label: t.nav.contact },
   ];
-  const legal = [
+  const legal = menu ? menu.filter(({ placement }) => placement === "pied_legal") : [
     { href: path(locale, "legal"), label: t.footer.legal },
     { href: path(locale, "terms"), label: t.footer.terms },
     { href: path(locale, "privacy"), label: t.footer.privacy },
   ];
-  // href typé « string » : un lien Facebook vide (CONTACT.facebookHref = "") reste possible et s'affiche alors sans lien.
-  const social: { name: string; href: string; Icon: typeof FacebookFill }[] = [
-    { name: t.footer.facebook, href: CONTACT.facebookHref, Icon: FacebookFill },
-    { name: t.footer.linkedin, href: CONTACT.linkedinHref, Icon: LinkedinFill },
+  const social = contacts ? contacts.filter(({ emplacement }) => emplacement === "pied").flatMap((contact) => {
+    if (contact.type !== "facebook" && contact.type !== "linkedin") return [];
+    return [{ key: contact.id, name: t.footer[contact.type], href: contact.lien, Icon: contact.type === "facebook" ? FacebookFill : LinkedinFill }];
+  }) : [
+    { key: "facebook", name: t.footer.facebook, href: CONTACT.facebookHref, Icon: FacebookFill },
+    { key: "linkedin", name: t.footer.linkedin, href: CONTACT.linkedinHref, Icon: LinkedinFill },
   ];
 
   return (
@@ -44,8 +47,8 @@ export function Footer({ locale, t }: { locale: Locale; t: Messages }) {
           </ul>
         </nav>
         <ul className="mt-[18px] flex gap-5 text-[13px] font-semibold max-md:mt-0">
-          {social.map(({ name, href, Icon }) => (
-            <li key={name}>
+          {social.map(({ key, name, href, Icon }) => (
+            <li key={key}>
               {href ? (
                 <a href={href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 hover:underline max-md:py-2.5">
                   <Icon size={16} />
