@@ -19,6 +19,8 @@ Node 20.9 ou plus. Pour voir les langues en brouillon en local, ajouter `NEXT_PU
 
 ## Où se trouve quoi
 
+Le [guide de dynamisation](docs/dynamisation-vitrine.md) décrit le schéma PostgreSQL, le backend Node et la recette locale.
+
 Carte du dossier et recettes « je veux… → je modifie… » : voir `GUIDE.md` (sections 2 et 3). En deux lignes : les textes sont dans `src/i18n/messages/`, les couleurs dans `src/app/globals.css`, les contacts dans `src/lib/site.ts`.
 
 Une réponse de FAQ à `null` dans `fr.ts` = réponse à rédiger : elle est masquée en production et visible (avec une mention) en mode aperçu (aucune aujourd'hui : les cinq réponses de Références sont écrites).
