@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { sendConfirmationMail, sendFormMail } from "@/lib/mail";
+import { saveVitrineRequest, usesVitrineBackend } from "@/lib/vitrine-backend";
 import { FORM_RECIPIENT } from "@/lib/site";
 import { CONFIRMED_KINDS, HONEYPOT_FIELD, parseForm, validate, type FieldErrors, type FormValues } from "@/lib/validation";
 
@@ -85,8 +86,19 @@ export async function sendForm(_previous: FormState, formData: FormData): Promis
 
   const locale = String(formData.get("locale") ?? "fr").slice(0, 5);
   const page = String(formData.get("page") ?? "").slice(0, 200);
+  const persistence = usesVitrineBackend();
+  if (persistence) {
+    try {
+      if (!await saveVitrineRequest(values, locale, page)) return { status: "error", code: "failed", values };
+    } catch {
+      console.error("[form] enregistrement PostgreSQL indisponible.");
+      return { status: "error", code: "failed", values };
+    }
+  }
   const result = await sendFormMail(values, { locale, page });
-  if (!result.ok) return { status: "error", code: "failed", values };
+  if (!result.ok) {
+    return persistence ? { status: "success" } : { status: "error", code: "failed", values };
+  }
   const dryRun = process.env.MAIL_DRY_RUN === "1";
   // Le journal dit où part le message de l'équipe (MAIL_TO ou, à défaut, l'adresse de CONTACT) : c'est la première chose à regarder si « rien n'arrive ».
   console.info(dryRun ? `[form] ${values.kind} : MODE TEST (MAIL_DRY_RUN=1), rien n'a été envoyé.` : `[form] ${values.kind} : e-mail envoyé à l'équipe, destinataire ${FORM_RECIPIENT}.`);
