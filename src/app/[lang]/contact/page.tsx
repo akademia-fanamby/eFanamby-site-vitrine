@@ -8,13 +8,19 @@ import { path } from "@/lib/paths";
 import { CONTACT, FORM_RECIPIENT, PAGES } from "@/lib/site";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "contact");
   return buildMetadata(params, "contact", t.seo.contact);
 }
 
 export default async function ContactPage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
-  const channels: { key: string; icon: ReactNode; text: string; href?: string; external?: boolean }[] = [
+  const { lang, t, contacts } = await loadPage(params, "contact");
+  const icons = { email: EnvelopeFill, linkedin: LinkedinFill, whatsapp: WhatsappFill, facebook: FacebookFill };
+  const channels: { key: string | number; icon: ReactNode; text: string; href?: string; external?: boolean }[] = contacts
+    ? contacts.filter(({ emplacement }) => emplacement === "contact").flatMap(({ id, type, libelle, lien }) => {
+      const Icon = icons[type];
+      return Icon ? [{ key: id, icon: <Icon size={28} />, text: libelle, href: lien ?? undefined, external: type !== "email" }] : [];
+    })
+    : [
     { key: "email", icon: <EnvelopeFill size={28} />, text: CONTACT.email, href: `mailto:${CONTACT.email}` },
     { key: "linkedin", icon: <LinkedinFill size={28} />, text: CONTACT.linkedinDisplay, href: CONTACT.linkedinHref, external: true },
     { key: "whatsapp", icon: <WhatsappFill size={28} />, text: CONTACT.whatsappDisplay, href: CONTACT.whatsappHref, external: true },

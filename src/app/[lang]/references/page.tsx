@@ -11,7 +11,7 @@ import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "references");
   return buildMetadata(params, "references", t.seo.references);
 }
 
@@ -26,7 +26,7 @@ const CASE_STYLE = [
 ] as const;
 
 export default async function ReferencesPage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "references");
   const r = t.references;
   // Les réponses encore « à rédiger » ne sont pas publiées : visibles seulement en mode aperçu (avec la mention).
   const faq = r.faq
@@ -64,7 +64,7 @@ export default async function ReferencesPage({ params }: PageProps) {
           </div>
           {/* Photo : fond de toute la carte sur desktop ; sous 1024 px, bloc placé après le texte, dont le haut se fond dans le marine. */}
           <div className="absolute inset-0 -z-10 overflow-hidden rounded-[16px] max-lg:relative max-lg:inset-auto max-lg:z-0 max-lg:mt-8 max-lg:h-[440px] max-md:mt-6 max-md:h-[360px]">
-            <Photo name="ceremony" alt={t.alt.ceremony} priority className="absolute inset-0 size-full object-cover max-lg:object-[74%_50%]" sizes="(max-width: 1280px) 100vw, 1137px" />
+            <Photo locale={lang} name="ceremony" alt={t.alt.ceremony} priority className="absolute inset-0 size-full object-cover max-lg:object-[74%_50%]" sizes="(max-width: 1280px) 100vw, 1137px" />
             <div aria-hidden="true" className="absolute inset-0 bg-navy/50" />
             <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(90deg,#06062d_0%,#06062d_31%,rgb(6_6_45/0.78)_40%,rgb(6_6_45/0.42)_52%,rgb(6_6_45/0.1)_62%,transparent_66%),linear-gradient(180deg,transparent_72%,rgb(6_6_45/0.55)_100%)] max-lg:bg-[linear-gradient(180deg,#06062d_0%,rgb(6_6_45/0.82)_14%,rgb(6_6_45/0.35)_36%,transparent_60%),linear-gradient(0deg,rgb(6_6_45/0.6)_0%,transparent_26%)]" />
             <p className="absolute bottom-6 right-6 m-0 text-[14px] text-mint/70 max-lg:bottom-4 max-lg:right-4">{r.caption}</p>
@@ -84,7 +84,7 @@ export default async function ReferencesPage({ params }: PageProps) {
             <CaseCard key={c.title} {...c} style={CASE_STYLE[i]} className={i === 0 ? "max-xl:order-1" : "max-xl:order-2"} />
           ))}
           <div data-reveal className="relative h-[230px] overflow-hidden rounded-[16px] cut-tr-bl rc [--cut:30px] [--r:16px] max-xl:order-5 max-xl:col-span-2 max-md:hidden">
-            <Photo name="tacticalBoard" alt={t.alt.tacticalBoard} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 558px" />
+            <Photo locale={lang} name="tacticalBoard" alt={t.alt.tacticalBoard} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 558px" />
             <div aria-hidden="true" className="absolute inset-0 bg-navy/35" />
           </div>
           {r.cases.slice(2).map((c, i) => (
