@@ -7,17 +7,17 @@ import { path } from "@/lib/paths";
 import { FORM_RECIPIENT, PAGES } from "@/lib/site";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "trial");
   return buildMetadata(params, "trial", t.seo.trial);
 }
 
 export default async function TrialPage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "trial");
   return (
     <div className="page-ends-navy relative isolate overflow-hidden bg-navy pb-[141px] pt-[115px] short:pt-10 max-md:pb-16 max-md:pt-8">
       {/* Photo de terrain en fond : le voile marine (relevé sur la maquette) est plein en haut et en bas, à 50 % au milieu. */}
       <div aria-hidden="true" className="absolute inset-x-0 -top-[5px] -z-10 h-[855px] max-md:h-[700px]">
-        <Photo name="pitch" alt="" className="size-full object-cover" sizes="100vw" />
+        <Photo locale={lang} name="pitch" alt="" className="size-full object-cover" sizes="100vw" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,#06062d_0%,#06062d_9%,rgb(6_6_45/0.88)_15.1%,rgb(6_6_45/0.66)_26.8%,rgb(6_6_45/0.5)_38.5%,rgb(6_6_45/0.5)_79.4%,rgb(6_6_45/0.63)_85.3%,rgb(6_6_45/0.86)_91.1%,#06062d_100%)]" />
       </div>
 

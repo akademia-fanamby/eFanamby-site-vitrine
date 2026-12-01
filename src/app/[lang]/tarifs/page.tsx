@@ -8,12 +8,12 @@ import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "pricing");
   return buildMetadata(params, "pricing", t.seo.pricing);
 }
 
 export default async function PricingPage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "pricing");
   const p = t.pricing;
   const trialHref = path(lang, "trial");
 
@@ -144,7 +144,7 @@ export default async function PricingPage({ params }: PageProps) {
               </Link>
             </div>
             <div className="relative h-[576px] overflow-hidden rounded-[16px] max-xl:h-[360px]">
-              <Photo name="keyboard" alt={t.alt.keyboard} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 491px" />
+              <Photo locale={lang} name="keyboard" alt={t.alt.keyboard} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 491px" />
               <div aria-hidden="true" className="absolute inset-0 bg-navy/50" />
               <Button
                 href={`${trialHref}?formule=demo`}

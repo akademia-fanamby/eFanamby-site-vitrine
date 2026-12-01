@@ -10,7 +10,7 @@ import { path } from "@/lib/paths";
 import Link from "next/link";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "home");
   return buildMetadata(params, "home", { title: t.meta.homeTitle, description: t.meta.homeDescription });
 }
 
@@ -23,7 +23,7 @@ const PROBLEM_SLOTS = [
 ] as const;
 
 export default async function HomePage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "home");
   const h = t.home;
   const trialHref = path(lang, "trial");
 
@@ -52,8 +52,8 @@ export default async function HomePage({ params }: PageProps) {
           </div>
         </div>
         <div className="pointer-events-none absolute bottom-[-5px] right-0 h-[620px] w-[575px] max-xl:bottom-10 max-xl:h-[480px] max-xl:w-[440px] max-lg:relative max-lg:bottom-auto max-lg:right-auto max-lg:top-auto max-lg:ml-auto max-lg:mt-2 max-lg:h-auto max-lg:w-[min(108%,700px)] max-lg:max-w-none max-lg:translate-x-[4%]">
-          <Photo name="ball" alt={t.alt.ball} priority className="absolute -left-[6px] -top-[31px] z-10 size-[160px] max-xl:size-[120px] max-lg:left-[2%] max-lg:top-[2%] max-lg:size-[24%]" />
-          <Photo name="laptopPlatform" alt={t.alt.laptopPlatform} priority className="absolute right-0 top-0 w-[575px] max-xl:w-[440px] max-lg:static max-lg:ml-auto max-lg:w-[100%]" sizes="(max-width: 1024px) 110vw, 575px" />
+          <Photo locale={lang} name="ball" alt={t.alt.ball} priority className="absolute -left-[6px] -top-[31px] z-10 size-[160px] max-xl:size-[120px] max-lg:left-[2%] max-lg:top-[2%] max-lg:size-[24%]" />
+          <Photo locale={lang} name="laptopPlatform" alt={t.alt.laptopPlatform} priority className="absolute right-0 top-0 w-[575px] max-xl:w-[440px] max-lg:static max-lg:ml-auto max-lg:w-[100%]" sizes="(max-width: 1024px) 110vw, 575px" />
         </div>
       </section>
 
@@ -97,7 +97,7 @@ export default async function HomePage({ params }: PageProps) {
               );
             })}
             <li aria-hidden="true" className="col-start-1 row-start-2 h-[230px] max-xl:order-3 overflow-hidden rounded-[16px] cut-tr-bl rc [--cut:30px] [--r:16px] max-xl:col-auto max-xl:col-span-2 max-xl:row-auto max-xl:h-[200px] max-md:col-span-1 max-md:h-[180px]">
-              <div className="relative size-full"><Photo name="notebook" alt="" className="size-full object-cover" sizes="270px" /><div className="absolute inset-0 bg-[#2a1fa0]/30" /></div>
+              <div className="relative size-full"><Photo locale={lang} name="notebook" alt="" className="size-full object-cover" sizes="270px" /><div className="absolute inset-0 bg-[#2a1fa0]/30" /></div>
             </li>
           </ul>
           </div>
@@ -136,7 +136,7 @@ export default async function HomePage({ params }: PageProps) {
             </Link>
           </div>
           <div data-reveal data-reveal-delay="1" className="overflow-hidden rounded-[30px] max-lg:max-h-[420px]">
-            <div className="relative size-full"><Photo name="goal" alt={t.alt.goal} className="h-full w-full object-cover" sizes="(max-width: 1024px) 90vw, 508px" /><div aria-hidden="true" className="absolute inset-0 bg-navy/45" /></div>
+            <div className="relative size-full"><Photo locale={lang} name="goal" alt={t.alt.goal} className="h-full w-full object-cover" sizes="(max-width: 1024px) 90vw, 508px" /><div aria-hidden="true" className="absolute inset-0 bg-navy/45" /></div>
           </div>
         </div>
       </section>
@@ -165,7 +165,7 @@ export default async function HomePage({ params }: PageProps) {
             </ul>
           </div>
           <div data-reveal className="relative mt-4 overflow-hidden rounded-[20px]">
-            <Photo name="jersey" alt={t.alt.jersey} className="h-[387px] w-full object-cover max-md:h-[220px]" sizes="(max-width: 1280px) 90vw, 1136px" />
+            <Photo locale={lang} name="jersey" alt={t.alt.jersey} className="h-[387px] w-full object-cover max-md:h-[220px]" sizes="(max-width: 1280px) 90vw, 1136px" />
             <div aria-hidden="true" className="absolute inset-0 bg-[#0a1a6e]/45 mix-blend-multiply" />
           </div>
         </div>

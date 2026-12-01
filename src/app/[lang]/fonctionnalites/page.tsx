@@ -5,12 +5,12 @@ import type { ImageKey } from "@/lib/images";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "features");
   return buildMetadata(params, "features", t.seo.features);
 }
 
 export default async function FeaturesPage({ params }: PageProps) {
-  const { t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "features");
   const f = t.features;
 
   return (
@@ -37,7 +37,7 @@ export default async function FeaturesPage({ params }: PageProps) {
         </div>
         {/* Image agrandie (≥ 1280 px de large) : largeur --lh-w = 1,68 × (hauteur d'écran − 156 px) pour que l'ordinateur occupe tout le premier écran comme sur l'Accueil, plafonnée à droite (73,6 % de la largeur − 9 px, ou − 94 px dès 1440 px car les cartes sont plus larges) pour ne jamais toucher le texte, jamais sous 920 px ni au-delà de 1240 px. Le débord à droite (mains) garde la même proportion : 11,2 % de la largeur. */}
         <div className="pointer-events-none absolute right-[calc(var(--lh-w)*-0.112)] bottom-[39px] w-[var(--lh-w)] [--lh-w:max(920px,min(calc((100svh-156px)*1.68),calc(73.6vw-9px),1240px))] min-[1440px]:[--lh-w:max(920px,min(calc((100svh-156px)*1.68),calc(73.6vw-94px),1240px))] max-xl:-right-[70px] max-xl:-bottom-10 max-xl:w-[660px] max-lg:relative max-lg:bottom-auto max-lg:left-1/2 max-lg:mt-4 max-lg:w-[min(124%,820px)] max-lg:max-w-none max-lg:-translate-x-1/2 max-md:left-0 max-md:-mt-6 max-md:w-[152%] max-md:-translate-x-[17%]">
-          <Photo name="laptopHands" alt={t.alt.laptopHands} priority className="h-auto w-full" sizes="(max-width: 767px) 152vw, (max-width: 1024px) 124vw, 1100px" />
+          <Photo locale={lang} name="laptopHands" alt={t.alt.laptopHands} priority className="h-auto w-full" sizes="(max-width: 767px) 152vw, (max-width: 1024px) 124vw, 1100px" />
         </div>
       </section>
 
@@ -67,7 +67,7 @@ export default async function FeaturesPage({ params }: PageProps) {
               ][i] as { name: ImageKey; alt: string };
               return (
                 <li key={a.title} data-reveal data-reveal-delay={i} className="relative isolate h-[539px] overflow-hidden rounded-[16px] max-xl:h-[420px] max-md:h-[360px]">
-                  <Photo name={photo} alt={alt} className="absolute inset-0 -z-10 size-full object-cover" sizes="(max-width: 768px) 90vw, 215px" />
+                  <Photo locale={lang} name={photo} alt={alt} className="absolute inset-0 -z-10 size-full object-cover" sizes="(max-width: 768px) 90vw, 215px" />
                   <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(6_6_45/0.92)_0%,rgb(6_6_45/0.55)_35%,rgb(6_6_45/0.25)_100%)]" />
                   <div className="absolute inset-x-0 bottom-0 p-[18px] pb-[26px] text-mint">
                     <h3 className="m-0 text-[18px] font-bold leading-[1.05]">{a.title}</h3>
