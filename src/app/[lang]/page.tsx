@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { CountUp } from "@/components/ui/count-up";
 import { Photo } from "@/components/ui/photo";
 import { cn } from "@/lib/cn";
+import { getChiffres } from "@/lib/chiffres";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 import Link from "next/link";
@@ -26,6 +27,9 @@ export default async function HomePage({ params }: PageProps) {
   const { lang, t } = await loadPage(params, "home");
   const h = t.home;
   const trialHref = path(lang, "trial");
+  // Étape 10.4.2.2 : les chiffres « Ils nous font déjà confiance » (et le titre du bloc) viennent du back-office ; sans réponse de l'API, ceux des fichiers de langue.
+  const chiffres = await getChiffres(lang, "home");
+  const stats = chiffres ? chiffres.items.map((c) => ({ value: c.valeur, title: c.titre, text: c.texte })) : h.stats;
 
   return (
     <>
@@ -146,20 +150,20 @@ export default async function HomePage({ params }: PageProps) {
         <div className="wrap">
           <div className="grid grid-cols-[328px_1fr] items-stretch gap-6 max-lg:grid-cols-1">
             <div className="flex flex-col justify-between max-lg:gap-4">
-              <h2 className="t-h2 m-0 text-[30px] max-md:text-[26px]">{h.trustTitle}</h2>
+              <h2 className="t-h2 m-0 text-[30px] max-md:text-[26px]">{chiffres?.titre ?? h.trustTitle}</h2>
               <Link href={path(lang, "references")} className="t-link flex translate-y-2 items-center gap-2 self-start text-navy hover:underline max-lg:translate-y-0 max-md:-my-2.5 max-md:py-2.5">
                 {t.common.seeReferences}
                 <ArrowRight size={16} />
               </Link>
             </div>
             <ul className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
-              {h.stats.map((s, i) => (
-                <li key={s.title} data-reveal data-reveal-delay={i} className="cut-tr-bl rc flex h-[184px] flex-col rounded-[16px] bg-[linear-gradient(135deg,#5233f2_0%,#9d92f7_52%,#d3f6e6_100%)] px-7 pt-5 [--cut:20px] [--r:16px]">
+              {stats.map((s, i) => (
+                <li key={`${i}-${s.title}`} data-reveal data-reveal-delay={i} className="cut-tr-bl rc flex h-[184px] flex-col rounded-[16px] bg-[linear-gradient(135deg,#5233f2_0%,#9d92f7_52%,#d3f6e6_100%)] px-7 pt-5 [--cut:20px] [--r:16px]">
                   <p className="m-0 text-[64px] font-bold leading-[1.05] text-navy">
                     <CountUp value={s.value} />
                   </p>
                   <p className="m-0 mt-2 text-[14px] font-bold text-navy">{s.title}</p>
-                  <p className="m-0 mt-1 max-w-[230px] text-[13px] leading-[1.4] text-navy">{s.text}</p>
+                  {s.text !== null && <p className="m-0 mt-1 max-w-[230px] text-[13px] leading-[1.4] text-navy">{s.text}</p>}
                 </li>
               ))}
             </ul>

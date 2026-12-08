@@ -7,6 +7,7 @@ import { Faq } from "@/components/ui/faq";
 import { Photo } from "@/components/ui/photo";
 import { PREVIEW } from "@/i18n/config";
 import { cn } from "@/lib/cn";
+import { getChiffres, lignesTitre } from "@/lib/chiffres";
 import { getFaq } from "@/lib/faq";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
@@ -29,8 +30,11 @@ const CASE_STYLE = [
 export default async function ReferencesPage({ params }: PageProps) {
   const { lang, t } = await loadPage(params, "references");
   const r = t.references;
-  // Les réponses encore « à rédiger » ne sont pas publiées : visibles seulement en mode aperçu (avec la mention).
+  // Étape 10.4.2.2 : les chiffres du bandeau du haut viennent du back-office ; sans réponse de l'API, ceux des fichiers de langue.
+  const chiffres = await getChiffres(lang, "references");
+  const stats = chiffres ? chiffres.items.map((c) => ({ value: c.valeur, label: lignesTitre(c.titre) })) : r.stats;
   // Étape 10.4.2.1 : la liste des questions, le titre et l'introduction viennent du back-office ; sans réponse de l'API, ceux des fichiers de langue.
+  // Les réponses encore « à rédiger » ne sont pas publiées : visibles seulement en mode aperçu (avec la mention).
   const faqLue = await getFaq(lang, "references");
   const faq = (faqLue ? faqLue.items : r.faq)
     .filter((f) => f.a !== null || PREVIEW)
@@ -51,8 +55,8 @@ export default async function ReferencesPage({ params }: PageProps) {
               <p className="t-body m-0 mt-5 max-w-[470px] text-mint/85 max-lg:max-w-none max-md:mt-4">{r.heroText}</p>
             </div>
             <ul className="mt-10 flex gap-[30px] max-lg:gap-4 max-md:mt-8 max-md:grid max-md:grid-cols-2">
-              {r.stats.map((s) => (
-                <li key={s.value} className="glass cut-br rc flex h-[122px] w-[200px] flex-col justify-center rounded-[16px] px-5 text-mint [--cut:24px] [--r:16px] max-md:h-[112px] max-md:w-auto max-md:px-4">
+              {stats.map((s, i) => (
+                <li key={`${i}-${s.value}`} className="glass cut-br rc flex h-[122px] w-[200px] flex-col justify-center rounded-[16px] px-5 text-mint [--cut:24px] [--r:16px] max-md:h-[112px] max-md:w-auto max-md:px-4">
                   <p className="m-0 text-[56px] font-bold leading-none tracking-[-0.02em] max-md:text-[42px]">
                     <CountUp value={s.value} />
                   </p>

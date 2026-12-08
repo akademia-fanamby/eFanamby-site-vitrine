@@ -59,7 +59,7 @@ describe("buildElements : les lignes de v_element", () => {
     const { elements, refuses } = buildElements("fr", 4, [row({ id: 3, ordre: 20 }), row({ id: 2, ordre: 10 }), row({ id: 4, ordre: 10 })]);
     expect(refuses).toBe(0);
     expect(elements.map((e) => e.id)).toEqual([2, 4, 3]);
-    expect(elements[0]).toEqual({ id: 2, ordre: 10, titre: "Comment sont facturées les offres ?", texte: "Au match." });
+    expect(elements[0]).toEqual({ id: 2, ordre: 10, titre: "Comment sont facturées les offres ?", texte: "Au match.", chiffre: null });
   });
 
   it("ignore les lignes d'un autre bloc ou d'une autre langue (si l'API ignorait un filtre)", async () => {
@@ -101,6 +101,64 @@ describe("buildElements : les lignes de v_element", () => {
     const { elements } = buildElements("fr", 4, [row({ titre: "  Quoi ? ", texte: " Voilà ! \n" })]);
     expect(elements[0].titre).toBe("Quoi ?");
     expect(elements[0].texte).toBe("Voilà !");
+  });
+});
+
+describe("buildElements : le chiffre d'un élément", () => {
+  const chiffre = (extra: Record<string, unknown> = {}) => row({ chiffreCle: "home_indicateurs", chiffreValeur: 165, chiffrePrefixe: "+", chiffreSuffixe: null, ...extra });
+
+  it("lit la valeur, le préfixe et le suffixe ; un préfixe ou un suffixe absent vaut une chaîne vide", async () => {
+    const { buildElements } = await load();
+    const { elements } = buildElements("fr", 4, [chiffre(), chiffre({ id: 2, chiffrePrefixe: null, chiffreValeur: 23, chiffreSuffixe: " %" })]);
+    expect(elements[0].chiffre).toEqual({ valeur: 165, prefixe: "+", suffixe: "" });
+    expect(elements[1].chiffre).toEqual({ valeur: 23, prefixe: "", suffixe: " %" });
+  });
+
+  it("zéro et la plus grande valeur sont acceptés", async () => {
+    const { buildElements } = await load();
+    const { elements, refuses } = buildElements("fr", 4, [chiffre({ id: 1, chiffreValeur: 0 }), chiffre({ id: 2, chiffreValeur: 999_999_999 })]);
+    expect(refuses).toBe(0);
+    expect(elements.map((e) => e.chiffre?.valeur)).toEqual([0, 999_999_999]);
+  });
+
+  it("sans clé de chiffre, l'élément n'a pas de chiffre (les autres champs du chiffre sont ignorés)", async () => {
+    const { buildElements } = await load();
+    const { elements } = buildElements("fr", 4, [chiffre({ chiffreCle: null }), chiffre({ id: 2, chiffreCle: undefined })]);
+    expect(elements.map((e) => e.chiffre)).toEqual([null, null]);
+  });
+
+  it("refuse (et compte) une valeur qui n'est pas un entier entre 0 et 999 999 999", async () => {
+    const { buildElements } = await load();
+    const valeurs = ["165", 1.5, -1, 1_000_000_000, null, undefined, Number.NaN, Infinity, { a: 1 }, [165]];
+    const { elements, refuses } = buildElements("fr", 4, valeurs.map((v, i) => chiffre({ id: i + 1, chiffreValeur: v })));
+    expect(elements).toEqual([]);
+    expect(refuses).toBe(valeurs.length);
+  });
+
+  it("refuse un préfixe ou un suffixe trop long, qui n'est pas du texte, ou qui contient un caractère de contrôle", async () => {
+    const { buildElements } = await load();
+    const { elements, refuses } = buildElements("fr", 4, [
+      chiffre({ id: 1, chiffrePrefixe: "x".repeat(11) }),
+      chiffre({ id: 2, chiffreSuffixe: 5 }),
+      chiffre({ id: 3, chiffrePrefixe: "+\n" }),
+      chiffre({ id: 4, chiffreSuffixe: "\u202E" }),
+      chiffre({ id: 5, chiffrePrefixe: "\u2028" }),
+      chiffre({ id: 6, chiffrePrefixe: "x".repeat(10), chiffreSuffixe: "\u00a0M" }),
+    ]);
+    expect(elements.map((e) => e.id)).toEqual([6]);
+    expect(refuses).toBe(5);
+  });
+
+  it("un texte piégé dans le préfixe reste du texte (jamais interprété)", async () => {
+    const { buildElements } = await load();
+    const { elements } = buildElements("fr", 4, [chiffre({ chiffrePrefixe: "<b>", chiffreSuffixe: "</b>" })]);
+    expect(elements[0].chiffre).toEqual({ valeur: 165, prefixe: "<b>", suffixe: "</b>" });
+  });
+
+  it("garde un titre sur deux lignes tel quel (retour à la ligne conservé à l'intérieur)", async () => {
+    const { buildElements } = await load();
+    const { elements } = buildElements("fr", 4, [chiffre({ titre: "matchs PFL/\nCHAN annotés" })]);
+    expect(elements[0].titre).toBe("matchs PFL/\nCHAN annotés");
   });
 });
 
