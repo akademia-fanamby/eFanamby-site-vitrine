@@ -21,6 +21,8 @@ export type BlocLu = {
   id: number;
   ordre: number;
   type: string;
+  /** Variante du bloc (type « cartes » : « probleme », « ligne_detail »…), ou null quand le type n'en a pas. */
+  variante: string | null;
   titre: string | null;
   /** Fin de titre mise en couleur (page Références : « Foire aux » + « questions »). */
   accent: string | null;
@@ -30,6 +32,7 @@ export type BlocLu = {
 const MAX_BLOCS = 500;
 const MAX_TITRE = 300;
 const MAX_ACCENT = 100;
+const MAX_VARIANTE = 40;
 
 function isPageKey(value: unknown): value is PageKey {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(PAGES, value);
@@ -47,7 +50,7 @@ export function buildBlocs(locale: Locale, pageCle: PageKey, rows: unknown[]): {
   let refuses = 0;
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
-    const r = row as { id?: unknown; pageCle?: unknown; ordre?: unknown; type?: unknown; langue?: unknown; titre?: unknown; accent?: unknown; texte?: unknown };
+    const r = row as { id?: unknown; pageCle?: unknown; ordre?: unknown; type?: unknown; variante?: unknown; langue?: unknown; titre?: unknown; accent?: unknown; texte?: unknown };
     // Si l'API ignorait un filtre, on ne garde que la bonne page et la bonne langue.
     if (typeof r.langue === "string" && r.langue !== locale) continue;
     if (!isPageKey(r.pageCle) || r.pageCle !== pageCle) continue;
@@ -62,7 +65,9 @@ export function buildBlocs(locale: Locale, pageCle: PageKey, rows: unknown[]): {
     const texte = texteBrut(r.texte, MAX_TEXTE_RICHE);
     // Un texte trop long est refusé (et non coupé : un texte juridique coupé au milieu serait pire que le texte de secours).
     if (typeof r.texte === "string" && r.texte.trim() !== "" && texte === null) refuses++;
-    blocs.push({ id: r.id, ordre: r.ordre, type: r.type, titre: texteBrut(r.titre, MAX_TITRE), accent: texteBrut(r.accent, MAX_ACCENT), texte });
+    // Une variante absente ou invalide vaut « pas de variante » : un bloc sans variante reconnue n'est pas pris pour une variante précise.
+    const variante = typeof r.variante === "string" && r.variante.length > 0 && r.variante.length <= MAX_VARIANTE ? r.variante : null;
+    blocs.push({ id: r.id, ordre: r.ordre, type: r.type, variante, titre: texteBrut(r.titre, MAX_TITRE), accent: texteBrut(r.accent, MAX_ACCENT), texte });
   }
   blocs.sort((a, b) => a.ordre - b.ordre || a.id - b.id);
   return { blocs, refuses };
@@ -110,8 +115,11 @@ export async function getTexteRiche(locale: Locale, pageCle: PageKey): Promise<s
   return blocs?.find((b) => b.type === "texte_riche" && b.texte !== null)?.texte ?? null;
 }
 
-/** Le premier bloc publié d'un type donné sur une page (« faq », « cartes »…), ou null : la page garde alors ses textes du code. */
-export async function getBloc(locale: Locale, pageCle: PageKey, type: string): Promise<BlocLu | null> {
+/**
+ * Le premier bloc publié d'un type donné sur une page (« faq », « cartes »…), ou null : la page garde alors ses textes du code.
+ * Pour un type qui a des variantes (« cartes »), on précise la variante voulue : une page peut avoir plusieurs blocs « cartes ».
+ */
+export async function getBloc(locale: Locale, pageCle: PageKey, type: string, variante?: string): Promise<BlocLu | null> {
   const blocs = await getBlocs(locale, pageCle);
-  return blocs?.find((b) => b.type === type) ?? null;
+  return blocs?.find((b) => b.type === type && (variante === undefined || b.variante === variante)) ?? null;
 }

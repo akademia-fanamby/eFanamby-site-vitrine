@@ -60,7 +60,7 @@ describe("buildBlocs : les lignes de v_bloc", () => {
     const { buildBlocs } = await load();
     const { blocs, refuses } = buildBlocs("fr", "legal", [row()]);
     expect(refuses).toBe(0);
-    expect(blocs).toEqual([{ id: 1, ordre: 1, type: "texte_riche", titre: null, accent: null, texte: "## Éditeur\n\nLe site est édité par e-Fanamby." }]);
+    expect(blocs).toEqual([{ id: 1, ordre: 1, type: "texte_riche", variante: null, titre: null, accent: null, texte: "## Éditeur\n\nLe site est édité par e-Fanamby." }]);
   });
 
   it("garde le titre et la fin de titre en couleur (accent) d'un bloc, vides ou trop longs refusés", async () => {
@@ -118,6 +118,21 @@ describe("buildBlocs : les lignes de v_bloc", () => {
     const { buildBlocs } = await load();
     const texte = "Quoi ?\n\n  - item";
     expect(buildBlocs("fr", "legal", [row({ texte })]).blocs[0].texte).toBe(texte);
+  });
+});
+
+describe("buildBlocs : la variante d'un bloc", () => {
+  it("garde la variante d'un bloc de cartes ; absente, vide, trop longue ou pas un texte : null", async () => {
+    const { buildBlocs } = await load();
+    const { blocs, refuses } = buildBlocs("fr", "home", [
+      row({ pageCle: "home", id: 1, type: "cartes", variante: "probleme" }),
+      row({ pageCle: "home", id: 2, type: "cartes", variante: "" }),
+      row({ pageCle: "home", id: 3, type: "cartes", variante: "x".repeat(41) }),
+      row({ pageCle: "home", id: 4, type: "cartes", variante: 7 }),
+      row({ pageCle: "home", id: 5, type: "cartes", variante: undefined }),
+    ]);
+    expect(refuses).toBe(0);
+    expect(blocs.map((b) => b.variante)).toEqual(["probleme", null, null, null, null]);
   });
 });
 
@@ -210,5 +225,21 @@ describe("getBlocs / getTexteRiche : lecture de l'API", () => {
     const { getBloc } = await load();
     expect((await getBloc("fr", "legal", "faq"))?.id).toBe(2);
     expect(await getBloc("fr", "legal", "cartes")).toBeNull();
+  });
+
+  it("getBloc avec une variante : le bloc du bon type ET de la bonne variante, sinon null", async () => {
+    fetchMock.mockImplementation(async () =>
+      ok([
+        row({ pageCle: "home", id: 1, ordre: 1, type: "cartes", variante: "probleme" }),
+        row({ pageCle: "home", id: 2, ordre: 2, type: "cartes", variante: "ligne_detail" }),
+      ]),
+    );
+    process.env.EFANAMBY_API_URL = "http://api.test/efanamby-v";
+    const { getBloc } = await load();
+    expect((await getBloc("fr", "home", "cartes", "ligne_detail"))?.id).toBe(2);
+    expect((await getBloc("fr", "home", "cartes", "probleme"))?.id).toBe(1);
+    expect(await getBloc("fr", "home", "cartes", "cas")).toBeNull();
+    // Sans variante demandée : le premier bloc du type (comportement des FAQ et des chiffres).
+    expect((await getBloc("fr", "home", "cartes"))?.id).toBe(1);
   });
 });

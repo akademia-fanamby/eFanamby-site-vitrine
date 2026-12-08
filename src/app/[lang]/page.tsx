@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { CountUp } from "@/components/ui/count-up";
 import { Photo } from "@/components/ui/photo";
 import { cn } from "@/lib/cn";
+import { getCartes } from "@/lib/cartes";
 import { getChiffres } from "@/lib/chiffres";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
@@ -30,6 +31,11 @@ export default async function HomePage({ params }: PageProps) {
   // Étape 10.4.2.2 : les chiffres « Ils nous font déjà confiance » (et le titre du bloc) viennent du back-office ; sans réponse de l'API, ceux des fichiers de langue.
   const chiffres = await getChiffres(lang, "home");
   const stats = chiffres ? chiffres.items.map((c) => ({ value: c.valeur, title: c.titre, text: c.texte })) : h.stats;
+  // Étape 10.4.2.3 : les cartes « problèmes » et les lignes dépliantes « football analytics » (avec leurs titres) viennent du back-office ;
+  // sans réponse de l'API, celles des fichiers de langue. Les « problèmes » occupent 4 emplacements fixes de la grille : les suivants sont ignorés.
+  const [problemes, analytique] = await Promise.all([getCartes(lang, "home", "probleme"), getCartes(lang, "home", "ligne_detail")]);
+  const problems: readonly string[] = problemes ? problemes.items.slice(0, PROBLEM_SLOTS.length).map((c) => c.titre) : h.problems;
+  const analyticsItems: readonly { title: string; text: string | null }[] = analytique ? analytique.items.map((c) => ({ title: c.titre, text: c.texte })) : h.analyticsItems;
 
   return (
     <>
@@ -64,9 +70,9 @@ export default async function HomePage({ params }: PageProps) {
       {/* PROBLÈMES */}
       <section className="sheet overflow-x-clip pt-20 max-md:pt-14">
         <div className="wrap relative">
-          <h2 className="t-h2 relative m-0 max-w-[800px] text-navy">{h.problemsTitle}</h2>
+          <h2 className="t-h2 relative m-0 max-w-[800px] text-navy">{problemes?.titre ?? h.problemsTitle}</h2>
           {/* Transition (retour du 23/11) : le titre dit que les outils globaux ignorent le foot local, les cartes en sont les conséquences. */}
-          <p className="t-body relative m-0 mt-4 max-w-[620px] text-navy">{h.problemsIntro}</p>
+          <p className="t-body relative m-0 mt-4 max-w-[620px] text-navy">{problemes?.intro ?? h.problemsIntro}</p>
           <div className="relative mt-9 max-md:mt-6">
           {/* Lueur de la maquette (Figma « Vector 27 ») : même tache violette (#411AFF à 32 %), même flou (72 px), calée sur la grille de cartes. Elle est derrière les cartes (la liste suivante est « relative ») et derrière le panneau marine plus bas, qui est lui aussi « relative » : il passe par-dessus au lieu de la laisser transparaître. Pour la changer : le tracé « d », l'opacité (fillOpacity) ou le flou (stdDeviation). */}
           <svg aria-hidden="true" focusable="false" viewBox="0 0 1136 496" preserveAspectRatio="none" className="pointer-events-none absolute left-0 top-0 h-[496px] w-full overflow-visible max-xl:h-full max-md:hidden">
@@ -80,12 +86,12 @@ export default async function HomePage({ params }: PageProps) {
           {/* Mobile (cartes empilées) : la tache de la maquette serait écrasée sur 340 px de large. On garde une lueur douce et centrée, visible derrière la colonne de cartes. */}
           <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[6%] hidden h-[820px] w-[150%] -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(123_108_255/0.55)_0%,rgb(123_108_255/0.42)_42%,rgb(123_108_255/0.2)_72%,transparent_100%)] max-md:block" />
           <ul className="relative grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-md:grid-cols-1">
-            {h.problems.map((text, i) => {
+            {problems.map((text, i) => {
               const slot = PROBLEM_SLOTS[i];
               const violet = slot.tone === "violet";
               return (
                 <li
-                  key={text}
+                  key={`${i}-${text}`}
                   data-reveal
                   data-reveal-delay={i % 4}
                   className={cn(
@@ -113,14 +119,14 @@ export default async function HomePage({ params }: PageProps) {
         <div className="wrap relative grid grid-cols-[500px_508px] justify-between gap-x-12 rounded-[24px] bg-navy px-10 pb-16 pt-14 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-1 max-lg:gap-10 max-md:p-6">
           <div className="flex flex-col">
             <h2 className="t-h2 m-0 text-mint">
-              {h.analyticsTitle}
+              {analytique?.titre ?? h.analyticsTitle}
               <br />
-              <span className="text-green">{h.analyticsAccent}</span>
+              <span className="text-green">{analytique?.accent ?? h.analyticsAccent}</span>
             </h2>
             {/* Chaque ligne se déplie (flèche cliquable) : <details> accessible au clavier, sans JavaScript, une seule ligne ouverte à la fois. */}
             <ul className="mt-9 flex flex-col gap-7 max-md:gap-5">
-              {h.analyticsItems.map((item, i) => (
-                <li key={item.title} data-reveal data-reveal-delay={i}>
+              {analyticsItems.map((item, i) => (
+                <li key={`${i}-${item.title}`} data-reveal data-reveal-delay={i}>
                   <details name="analytics" className="group cut-br rc rounded-[16px] bg-mint px-8 text-navy on-light [--cut:28px] [--r:16px] max-md:px-5">
                     <summary className="flex min-h-[105px] cursor-pointer items-center justify-between gap-4 rounded-sm text-[24px] font-medium leading-[1.2] group-open:min-h-0 group-open:items-start group-open:pt-9 group-open:pb-0 max-md:min-h-[84px] max-md:text-[19px] max-md:group-open:pt-7">
                       {item.title}
@@ -129,7 +135,11 @@ export default async function HomePage({ params }: PageProps) {
                         <ArrowUpRight size={40} className="hidden group-open:block" />
                       </span>
                     </summary>
-                    <p className="m-0 mt-3 max-w-[400px] pb-8 text-[15px] leading-[1.55] font-normal max-md:pb-6 max-md:text-[14px]">{item.text}</p>
+                    {item.text !== null ? (
+                      <p className="m-0 mt-3 max-w-[400px] pb-8 text-[15px] leading-[1.55] font-normal max-md:pb-6 max-md:text-[14px]">{item.text}</p>
+                    ) : (
+                      <div className="pb-6" />
+                    )}
                   </details>
                 </li>
               ))}
