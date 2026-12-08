@@ -4,6 +4,7 @@ import { ArrowRight, Check, MinusIcon, SparkleFill } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Faq } from "@/components/ui/faq";
 import { Photo } from "@/components/ui/photo";
+import { getFaq } from "@/lib/faq";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
@@ -16,6 +17,9 @@ export default async function PricingPage({ params }: PageProps) {
   const { lang, t } = await loadPage(params, "pricing");
   const p = t.pricing;
   const trialHref = path(lang, "trial");
+  // Étape 10.4.2.1 : la liste des questions (et le titre du bloc) vient du back-office ; sans réponse de l'API, celle des fichiers de langue.
+  const faq = await getFaq(lang, "pricing");
+  const faqItems = faq ? faq.items.map((f) => ({ q: f.q, a: f.a })) : p.faq;
 
   return (
     <>
@@ -129,10 +133,10 @@ export default async function PricingPage({ params }: PageProps) {
             <div className="flex flex-col justify-between gap-8">
               <div>
                 <h2 id="pricing-faq" className="t-h2 m-0 text-mint">
-                  {p.faqTitle}
+                  {faq?.titre ?? p.faqTitle}
                 </h2>
                 <div className="mt-[21px]">
-                  <Faq items={p.faq} name="faq-tarifs" variant="card" />
+                  <Faq items={faqItems} name="faq-tarifs" variant="card" />
                 </div>
               </div>
               <Link

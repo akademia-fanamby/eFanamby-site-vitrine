@@ -60,7 +60,17 @@ describe("buildBlocs : les lignes de v_bloc", () => {
     const { buildBlocs } = await load();
     const { blocs, refuses } = buildBlocs("fr", "legal", [row()]);
     expect(refuses).toBe(0);
-    expect(blocs).toEqual([{ id: 1, ordre: 1, type: "texte_riche", titre: null, texte: "## Éditeur\n\nLe site est édité par e-Fanamby." }]);
+    expect(blocs).toEqual([{ id: 1, ordre: 1, type: "texte_riche", titre: null, accent: null, texte: "## Éditeur\n\nLe site est édité par e-Fanamby." }]);
+  });
+
+  it("garde le titre et la fin de titre en couleur (accent) d'un bloc, vides ou trop longs refusés", async () => {
+    const { buildBlocs } = await load();
+    const { blocs } = buildBlocs("fr", "legal", [
+      row({ id: 1, titre: "Foire aux", accent: "questions" }),
+      row({ id: 2, titre: "  ", accent: 5 }),
+      row({ id: 3, titre: "t".repeat(301), accent: "a".repeat(101) }),
+    ]);
+    expect(blocs.map((b) => [b.titre, b.accent])).toEqual([["Foire aux", "questions"], [null, null], [null, null]]);
   });
 
   it("trie par ordre (puis par identifiant)", async () => {
@@ -192,5 +202,13 @@ describe("getBlocs / getTexteRiche : lecture de l'API", () => {
     expect(await getTexteRiche("fr", "legal")).toBeNull();
     expect(journal()).toContain("1 valeur(s) refusée(s)");
     expect(journal()).not.toContain("SECRET-DU-TEXTE");
+  });
+
+  it("getBloc : le premier bloc publié du type demandé, sinon null", async () => {
+    process.env.EFANAMBY_API_URL = "http://api.test/efanamby-v";
+    fetchMock.mockImplementation(async () => ok([row({ id: 1, ordre: 1, type: "hero", texte: "Bandeau" }), row({ id: 2, ordre: 4, type: "faq", titre: "Des questions ?" }), row({ id: 3, ordre: 5, type: "faq", titre: "Autre" })]));
+    const { getBloc } = await load();
+    expect((await getBloc("fr", "legal", "faq"))?.id).toBe(2);
+    expect(await getBloc("fr", "legal", "cartes")).toBeNull();
   });
 });

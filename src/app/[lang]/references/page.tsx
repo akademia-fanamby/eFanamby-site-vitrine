@@ -7,6 +7,7 @@ import { Faq } from "@/components/ui/faq";
 import { Photo } from "@/components/ui/photo";
 import { PREVIEW } from "@/i18n/config";
 import { cn } from "@/lib/cn";
+import { getFaq } from "@/lib/faq";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
@@ -29,7 +30,9 @@ export default async function ReferencesPage({ params }: PageProps) {
   const { lang, t } = await loadPage(params, "references");
   const r = t.references;
   // Les réponses encore « à rédiger » ne sont pas publiées : visibles seulement en mode aperçu (avec la mention).
-  const faq = r.faq
+  // Étape 10.4.2.1 : la liste des questions, le titre et l'introduction viennent du back-office ; sans réponse de l'API, ceux des fichiers de langue.
+  const faqLue = await getFaq(lang, "references");
+  const faq = (faqLue ? faqLue.items : r.faq)
     .filter((f) => f.a !== null || PREVIEW)
     .map((f) => ({ q: f.q, a: f.a ?? "[À rédiger avec l'équipe e-Fanamby]" }));
 
@@ -98,10 +101,10 @@ export default async function ReferencesPage({ params }: PageProps) {
         <div data-reveal className="wrap grid grid-cols-[1fr_574px] max-xl:grid-cols-[1fr_minmax(0,500px)] max-xl:gap-x-10 max-lg:grid-cols-1 max-lg:gap-10">
           <div className="flex flex-col justify-between gap-10 pb-[35px] pt-6 max-lg:p-0">
             <h2 className="t-h2 m-0">
-              {r.faqTitle} <span className="text-violet">{r.faqAccent}</span>
+              {faqLue?.titre ?? r.faqTitle} <span className="text-violet">{faqLue?.accent ?? r.faqAccent}</span>
             </h2>
             <div className="max-w-[360px] max-lg:max-w-none">
-              <p className="m-0 text-[14px] leading-[20px]">{r.faqIntro}</p>
+              <p className="m-0 text-[14px] leading-[20px]">{faqLue?.intro ?? r.faqIntro}</p>
               <Button href={path(lang, "contact")} variant="violet-grad" size="sm" className="mt-4">
                 {t.common.contactUs}
               </Button>

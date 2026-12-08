@@ -6,11 +6,11 @@ import { MAX_TEXTE_RICHE } from "./texte-riche";
 import { PAGES, type PageKey } from "./site";
 
 // Blocs des pages (étape 10.4.1) : le contenu d'une page décrit dans le back-office, bloc après bloc (T bloc : type, ordre, statut,
-// textes). La première famille servie est le « texte riche » des pages juridiques ; les listes, images et bandeaux suivent (10.4.2 à
-// 10.4.4).
+// textes). Les premières familles servies sont le « texte riche » des pages juridiques (10.4.1) et les questions fréquentes
+// (10.4.2.1) ; les chiffres, les cartes, les images et les bandeaux suivent (10.4.2.2 à 10.4.4).
 //
 // - Tout vient de l'API du back-office (vue v_bloc, via POST /vblocs/search) : seuls les blocs PUBLIÉS des pages PUBLIÉES y figurent,
-//   chacun avec ses textes dans la langue demandée (un bloc sans texte dans cette langue n'a pas de ligne : le site garde alors son
+//   chacun avec ses textes dans la langue demandée (un texte non traduit dans cette langue arrive vide : le site garde alors son
 //   texte de secours).
 // - Jamais bloquant : si EFANAMBY_API_URL est vide, si l'API est éteinte, lente, répond mal ou ne contient aucun bloc, la page garde
 //   le texte du code (pour les pages juridiques : « Ce texte est en cours de rédaction »).
@@ -22,11 +22,14 @@ export type BlocLu = {
   ordre: number;
   type: string;
   titre: string | null;
+  /** Fin de titre mise en couleur (page Références : « Foire aux » + « questions »). */
+  accent: string | null;
   texte: string | null;
 };
 
 const MAX_BLOCS = 500;
 const MAX_TITRE = 300;
+const MAX_ACCENT = 100;
 
 function isPageKey(value: unknown): value is PageKey {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(PAGES, value);
@@ -44,7 +47,7 @@ export function buildBlocs(locale: Locale, pageCle: PageKey, rows: unknown[]): {
   let refuses = 0;
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
-    const r = row as { id?: unknown; pageCle?: unknown; ordre?: unknown; type?: unknown; langue?: unknown; titre?: unknown; texte?: unknown };
+    const r = row as { id?: unknown; pageCle?: unknown; ordre?: unknown; type?: unknown; langue?: unknown; titre?: unknown; accent?: unknown; texte?: unknown };
     // Si l'API ignorait un filtre, on ne garde que la bonne page et la bonne langue.
     if (typeof r.langue === "string" && r.langue !== locale) continue;
     if (!isPageKey(r.pageCle) || r.pageCle !== pageCle) continue;
@@ -59,7 +62,7 @@ export function buildBlocs(locale: Locale, pageCle: PageKey, rows: unknown[]): {
     const texte = texteBrut(r.texte, MAX_TEXTE_RICHE);
     // Un texte trop long est refusé (et non coupé : un texte juridique coupé au milieu serait pire que le texte de secours).
     if (typeof r.texte === "string" && r.texte.trim() !== "" && texte === null) refuses++;
-    blocs.push({ id: r.id, ordre: r.ordre, type: r.type, titre: texteBrut(r.titre, MAX_TITRE), texte });
+    blocs.push({ id: r.id, ordre: r.ordre, type: r.type, titre: texteBrut(r.titre, MAX_TITRE), accent: texteBrut(r.accent, MAX_ACCENT), texte });
   }
   blocs.sort((a, b) => a.ordre - b.ordre || a.id - b.id);
   return { blocs, refuses };
@@ -105,4 +108,10 @@ export async function getBlocs(locale: Locale, pageCle: PageKey): Promise<BlocLu
 export async function getTexteRiche(locale: Locale, pageCle: PageKey): Promise<string | null> {
   const blocs = await getBlocs(locale, pageCle);
   return blocs?.find((b) => b.type === "texte_riche" && b.texte !== null)?.texte ?? null;
+}
+
+/** Le premier bloc publié d'un type donné sur une page (« faq », « cartes »…), ou null : la page garde alors ses textes du code. */
+export async function getBloc(locale: Locale, pageCle: PageKey, type: string): Promise<BlocLu | null> {
+  const blocs = await getBlocs(locale, pageCle);
+  return blocs?.find((b) => b.type === type) ?? null;
 }

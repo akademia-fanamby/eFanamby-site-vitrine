@@ -12,9 +12,9 @@ export function Faq({ items, name, variant = "plain" }: { items: readonly FaqIte
   const card = variant === "card";
   return (
     <div className={cn("flex flex-col", card ? "gap-5" : "gap-0")}>
-      {items.map((item) => (
+      {items.map((item, i) => (
         <details
-          key={item.q}
+          key={`${i}-${item.q}`}
           name={name}
           className={cn("group", card && "cut-br rc rounded-[16px] bg-mint px-4 text-navy on-light [--cut:28px] [--r:16px]")}
         >
