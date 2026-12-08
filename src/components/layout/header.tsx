@@ -2,17 +2,19 @@ import Link from "next/link";
 import { LOCALES, LOCALE_INFO, isOpen, type Locale } from "@/i18n/config";
 import type { Messages } from "@/i18n/types";
 import { path } from "@/lib/paths";
-import { NAV_KEYS } from "@/lib/site";
+import { getMenu } from "@/lib/menu";
 import { Logo } from "../logo";
 import { Button } from "../ui/button";
 import { LanguageMenu } from "./language-menu";
 import { MobileMenu } from "./mobile-menu";
 import { NavLinks } from "./nav-links";
 
-export function Header({ locale, t }: { locale: Locale; t: Messages }) {
-  const items = NAV_KEYS.map((key) => ({ href: path(locale, key), label: t.nav[key] }));
+export async function Header({ locale, t }: { locale: Locale; t: Messages }) {
+  // Étape 10.1 : les liens et le bouton viennent du menu du back-office (secours : le menu du code, voir lib/menu.ts).
+  const menu = await getMenu(locale, t);
+  const items = menu.header;
+  const trial = menu.button;
   const languages = LOCALES.map((l) => ({ locale: l, label: LOCALE_INFO[l].label, short: LOCALE_INFO[l].short, open: isOpen(l) }));
-  const trialHref = path(locale, "trial");
 
   return (
     <header className="sticky top-0 z-50 bg-navy">
@@ -25,9 +27,11 @@ export function Header({ locale, t }: { locale: Locale; t: Messages }) {
 
         <div className="flex items-center gap-[30px] max-lg:hidden lg:max-xl:gap-5">
           <LanguageMenu current={locale} items={languages} label={t.nav.language} soon={t.nav.languageSoon} />
-          <Button href={trialHref} icon="arrow-box" size="nav">
-            {t.common.trial}
-          </Button>
+          {trial && (
+            <Button href={trial.href} external={trial.external} icon="arrow-box" size="nav">
+              {trial.label}
+            </Button>
+          )}
         </div>
 
         <MobileMenu
@@ -35,8 +39,7 @@ export function Header({ locale, t }: { locale: Locale; t: Messages }) {
           navLabel={t.nav.label}
           openLabel={t.nav.openMenu}
           closeLabel={t.nav.closeMenu}
-          trial={t.common.trial}
-          trialHref={trialHref}
+          trial={trial}
           locale={locale}
           languages={languages}
           languageLabel={t.nav.language}

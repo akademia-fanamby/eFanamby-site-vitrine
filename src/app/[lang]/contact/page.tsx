@@ -5,20 +5,23 @@ import { RequestForm } from "@/components/forms/request-form";
 import { formLabels } from "@/components/forms/labels";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
-import { CONTACT, FORM_RECIPIENT, PAGES } from "@/lib/site";
+import { getContact } from "@/lib/coordonnees";
+import { FORM_RECIPIENT, PAGES } from "@/lib/site";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "contact");
   return buildMetadata(params, "contact", t.seo.contact);
 }
 
 export default async function ContactPage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "contact");
+  // Étape 10.2 : e-mail, LinkedIn, WhatsApp et Facebook viennent du back-office (secours : les coordonnées du code).
+  const contact = await getContact();
   const channels: { key: string; icon: ReactNode; text: string; href?: string; external?: boolean }[] = [
-    { key: "email", icon: <EnvelopeFill size={28} />, text: CONTACT.email, href: `mailto:${CONTACT.email}` },
-    { key: "linkedin", icon: <LinkedinFill size={28} />, text: CONTACT.linkedinDisplay, href: CONTACT.linkedinHref, external: true },
-    { key: "whatsapp", icon: <WhatsappFill size={28} />, text: CONTACT.whatsappDisplay, href: CONTACT.whatsappHref, external: true },
-    { key: "facebook", icon: <FacebookFill size={28} />, text: CONTACT.facebookDisplay, href: CONTACT.facebookHref || undefined, external: true },
+    { key: "email", icon: <EnvelopeFill size={28} />, text: contact.email, href: `mailto:${contact.email}` },
+    { key: "linkedin", icon: <LinkedinFill size={28} />, text: contact.linkedinDisplay, href: contact.linkedinHref, external: true },
+    { key: "whatsapp", icon: <WhatsappFill size={28} />, text: contact.whatsappDisplay, href: contact.whatsappHref, external: true },
+    { key: "facebook", icon: <FacebookFill size={28} />, text: contact.facebookDisplay, href: contact.facebookHref || undefined, external: true },
   ];
 
   return (

@@ -2,6 +2,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 import { DEFAULT_LOCALE, hasLocale, isOpen, type Locale } from "@/i18n/config";
 import { getMessages } from "@/i18n/dictionaries";
+import { getContact } from "./coordonnees";
 import { CONTACT, FORM_RECIPIENT } from "./site";
 import type { FormKind, FormValues } from "./validation";
 
@@ -88,6 +89,7 @@ export async function sendConfirmationMail(values: FormValues, meta: { locale: s
 
   const locale: Locale = hasLocale(meta.locale) && isOpen(meta.locale) ? meta.locale : DEFAULT_LOCALE;
   const t = await getMessages(locale);
+  const contact = await getContact();
   const m = t.mail;
   const demo = values.kind === "demo";
   const text = [
@@ -96,7 +98,7 @@ export async function sendConfirmationMail(values: FormValues, meta: { locale: s
     demo ? m.receivedDemo : m.receivedTrial,
     m.next,
     "",
-    `${m.question} ${CONTACT.whatsappDisplay}`,
+    `${m.question} ${contact.whatsappDisplay}`,
     "",
     m.signature,
     t.meta.slogan,

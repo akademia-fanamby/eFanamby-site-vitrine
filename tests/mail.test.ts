@@ -123,6 +123,29 @@ describe("sendConfirmationMail", () => {
     delete process.env.MAIL_FROM;
   });
 
+  it("affiche le numéro WhatsApp des coordonnées du back-office, mais le destinataire de l'équipe ne vient jamais de la base", async () => {
+    process.env.MAIL_DRY_RUN = "1";
+    process.env.EFANAMBY_API_URL = "https://api.exemple.test/efanamby-v";
+    const contenu = [
+      { cle: "contact_whatsapp", valeur: "+261 32 11 222 33", langue: "fr" },
+      { cle: "contact_email", valeur: "pirate@exemple.mg", langue: "fr" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: { content: contenu, page: { totalPages: 1 } } }), { status: 200 })));
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      expect(await sendConfirmationMail(visitor, { locale: "fr" })).toEqual({ ok: true });
+      const appel = log.mock.calls.find((c) => c[0] === "[mail:dry-run]");
+      const sent = JSON.parse(String(appel?.[1]));
+      expect(sent.text).toContain("+261 32 11 222 33");
+      expect(sent.text).not.toContain("+261 34 77 155 08");
+      expect(JSON.stringify(sent)).not.toContain("pirate@exemple.mg");
+      expect(sent.replyTo[0].address).toBe("efanamby2025@gmail.com");
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.EFANAMBY_API_URL;
+    }
+  });
+
   it("ne reprend aucun texte saisi par la personne (ni nom, ni structure, ni message)", async () => {
     process.env.MAIL_DRY_RUN = "1";
     const log = vi.spyOn(console, "info").mockImplementation(() => {});

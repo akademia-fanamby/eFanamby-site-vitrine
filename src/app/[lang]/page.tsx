@@ -10,7 +10,7 @@ import { path } from "@/lib/paths";
 import Link from "next/link";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "home");
   return buildMetadata(params, "home", { title: t.meta.homeTitle, description: t.meta.homeDescription });
 }
 
@@ -23,7 +23,7 @@ const PROBLEM_SLOTS = [
 ] as const;
 
 export default async function HomePage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "home");
   const h = t.home;
   const trialHref = path(lang, "trial");
 

@@ -12,6 +12,7 @@
     "verify": "npm run typecheck && npm run lint && npm test",
     "test:e2e": "node scripts/e2e.mjs",
     "check:launch": "tsx scripts/check-launch.ts",
+    "export:sql": "tsx scripts/export-messages-sql.ts",
     "test:mail": "tsx --conditions=react-server scripts/test-mail.ts"
   },
   "dependencies": {
@@ -35,10 +36,13 @@
     "tailwindcss": "^4",
     "tsx": "^4",
     "typescript": "^5",
-    "vitest": "^3"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=20.9.0"
   },
-  "description": "Site vitrine e-Fanamby — Football analytics, made in Madagascar."
+  "description": "Site vitrine e-Fanamby — Football analytics, made in Madagascar.",
+  "overrides": {
+    "cross-spawn": "^7.1.0"
+  }
 }

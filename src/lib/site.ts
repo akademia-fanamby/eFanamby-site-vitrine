@@ -21,7 +21,10 @@ export type PageKey = keyof typeof PAGES;
 
 export const NAV_KEYS = ["home", "features", "pricing", "references", "contact"] as const;
 
-/** Contacts (à confirmer avant publication). */
+/**
+ * Contacts (à confirmer avant publication). Depuis l'étape 10.2, le site lit les coordonnées dans la base (lib/coordonnees.ts) : ces
+ * valeurs ne servent plus que de SECOURS (API éteinte, valeur absente ou invalide), et pour l'adresse d'expédition par défaut.
+ */
 export const CONTACT = {
   email: "efanamby2025@gmail.com",
   whatsappDisplay: "+261 34 77 155 08",

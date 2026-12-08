@@ -28,13 +28,17 @@ Une réponse de FAQ à `null` dans `fr.ts` = réponse à rédiger : elle est mas
 Voir `.env.example`. Obligatoires en production : `NEXT_PUBLIC_SITE_URL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` (+ `SMTP_PORT`, `MAIL_FROM` si besoin).
 `NEXT_PUBLIC_PREVIEW` et `MAIL_DRY_RUN` ne doivent **pas** être réglées en production.
 
+**Textes depuis l'API du back-office (facultatif).** Si `EFANAMBY_API_URL` est renseignée (ex. `http://localhost:8080/efanamby-v`), le site lit la vue `v_vitrine_message` et ses textes remplacent ceux des fichiers `src/i18n/messages/`, clé par clé. Une clé inconnue du dictionnaire, une valeur vide ou une forme différente est ignorée. Si l'API ne répond pas, ou si la variable est vide, le site n'utilise que les fichiers (comportement d'origine). Depuis l'étape 07.5, l'API exige la clé du site : `EFANAMBY_API_KEY`, envoyée dans l'en-tête `X-Api-Key` par le serveur Next.js uniquement (variable sans préfixe `NEXT_PUBLIC_`, jamais envoyée au navigateur) ; créée par `02_backend/creer_cle_site.ps1`. Code : `src/i18n/api.ts` (appel), `src/i18n/overlay.ts` (remplacement), `src/i18n/dictionaries.ts` (assemblage). Les pages restent pré-rendues et se rafraîchissent toutes les 60 s en production (`EFANAMBY_API_REVALIDATE`).
+
+**Charger les textes du site dans la base (étape 06).** `npm run export:sql` génère `../01_base_de_donnees/sql/08_contenu_reel.sql` à partir des quatre fichiers de langue : une clé par texte (292), une ligne de contenu par langue. Le script SQL est rejouable et ne touche jamais une clé déjà présente dans la base. Règles des clés : `src/i18n/flatten.ts` ; guide : `01_base_de_donnees/ETAPE_06_GUIDE.md`. À relancer seulement quand les fichiers de langue changent.
+
 ## Tests
 
 ```bash
 npm run verify         # typecheck + lint + tests unitaires, d'un coup (à lancer après chaque modification)
 npm run typecheck      # TypeScript
 npm run lint           # ESLint
-npm test               # 102 tests unitaires (traductions, validation, e-mails, anti-spam, détail des cartes, retours du 23/11)
+npm test               # 138 tests unitaires (traductions, validation, e-mails, anti-spam, détail des cartes, retours du 23/11, textes de l'API, clés du script SQL)
 npm run test:e2e       # 419 tests de navigateur (Chromium) : construit le site puis le teste en mode aperçu (398), puis en mode production (21)
 npm run check:launch   # liste ce qui bloque encore la mise en ligne (--strict : code de sortie 1 s'il reste un point bloquant)
 npm run test:mail -- adresse@exemple.com   # envoi RÉEL d'un message à l'équipe + d'une confirmation (voir GUIDE.md, section 6)

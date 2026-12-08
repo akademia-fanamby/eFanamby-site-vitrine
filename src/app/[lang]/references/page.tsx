@@ -11,7 +11,7 @@ import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "references");
   return buildMetadata(params, "references", t.seo.references);
 }
 
@@ -26,7 +26,7 @@ const CASE_STYLE = [
 ] as const;
 
 export default async function ReferencesPage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "references");
   const r = t.references;
   // Les réponses encore « à rédiger » ne sont pas publiées : visibles seulement en mode aperçu (avec la mention).
   const faq = r.faq

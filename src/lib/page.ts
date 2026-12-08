@@ -3,29 +3,44 @@ import { notFound } from "next/navigation";
 import { LIVE_LOCALES, LOCALE_INFO, hasLocale, type Locale } from "@/i18n/config";
 import { getMessages } from "@/i18n/dictionaries";
 import type { Messages } from "@/i18n/types";
+import { estIndexable, estPubliee, getPages } from "./pages";
 import { PAGES, SITE_NAME, type PageKey } from "./site";
 
 export type PageProps = { params: Promise<{ lang: string }> };
 
-/** Langue et textes de la page (404 si la langue est inconnue). */
-export async function loadPage(params: PageProps["params"]): Promise<{ lang: Locale; t: Messages }> {
+/**
+ * Langue et textes de la page. 404 si la langue est inconnue et, depuis l'étape 10.3, si la base dit que cette page n'est pas publiée
+ * (brouillon, archivée, retirée) : voir lib/pages.ts. Sans réponse de l'API, la page est affichée comme avant.
+ */
+export async function loadPage(params: PageProps["params"], page: PageKey): Promise<{ lang: Locale; t: Messages }> {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
+  if (!estPubliee(await getPages(lang), page)) notFound();
   return { lang, t: await getMessages(lang) };
 }
 
-/** Titre, description, adresse canonique et alternatives de langue (hreflang : langues relues seulement). */
+/**
+ * Titre, description, adresse canonique et alternatives de langue (hreflang : langues relues seulement).
+ * Depuis l'étape 10.3, le titre et la description de la base remplacent ceux des fichiers de langue quand ils existent, et une page
+ * non indexable (T page, case « indexable » décochée) reçoit « noindex » : seo = le secours du code.
+ */
 export async function buildMetadata(params: PageProps["params"], page: PageKey, seo: { title: string; description?: string }): Promise<Metadata> {
   const { lang } = await params;
   if (!hasLocale(lang)) return {};
+  const pages = await getPages(lang);
+  const info = pages?.get(page);
+  const seoTitle = info?.titre ?? seo.title;
+  const seoDescription = info?.description ?? seo.description;
   const languages: Record<string, string> = Object.fromEntries(LIVE_LOCALES.map((l) => [l, `/${l}${PAGES[page]}`]));
   languages["x-default"] = `/fr${PAGES[page]}`;
-  const title = page === "home" ? { absolute: seo.title } : seo.title;
+  const title = page === "home" ? { absolute: seoTitle } : seoTitle;
   return {
     title,
-    description: seo.description,
+    description: seoDescription,
     alternates: { canonical: `/${lang}${PAGES[page]}`, languages },
+    // Page non indexable : les moteurs ne l'indexent pas mais suivent ses liens (comme les pages juridiques d'avant l'étape 10.3).
+    ...(estIndexable(pages, page) ? {} : { robots: { index: false, follow: true } }),
     // Une page qui définit « openGraph » remplace celui du layout : on répète donc le nom du site, la langue et le type.
-    openGraph: { title: seo.title, description: seo.description, url: `/${lang}${PAGES[page]}`, siteName: SITE_NAME, locale: LOCALE_INFO[lang].ogLocale, type: "website" },
+    openGraph: { title: seoTitle, description: seoDescription, url: `/${lang}${PAGES[page]}`, siteName: SITE_NAME, locale: LOCALE_INFO[lang].ogLocale, type: "website" },
   };
 }

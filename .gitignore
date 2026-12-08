@@ -9,3 +9,7 @@ tsconfig.tsbuildinfo
 .env.*.local
 .vercel
 *.log
+
+# Sauvegardes locales (avant une modification importante) : jamais dans Git
+*.avant-*
+*.avant-*/

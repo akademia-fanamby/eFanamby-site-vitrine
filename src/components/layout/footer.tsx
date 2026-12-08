@@ -2,26 +2,36 @@ import Link from "next/link";
 import type { Locale } from "@/i18n/config";
 import type { Messages } from "@/i18n/types";
 import { path } from "@/lib/paths";
-import { CONTACT } from "@/lib/site";
+import { getContact } from "@/lib/coordonnees";
+import { getMenu, type MenuLink } from "@/lib/menu";
 import { FacebookFill, LinkedinFill } from "../icons";
 import { Logo } from "../logo";
 
-export function Footer({ locale, t }: { locale: Locale; t: Messages }) {
-  const links = [
-    { href: path(locale, "features"), label: t.nav.features },
-    { href: path(locale, "pricing"), label: t.nav.pricing },
-    { href: path(locale, "references"), label: t.nav.references },
-    { href: path(locale, "contact"), label: t.nav.contact },
-  ];
-  const legal = [
-    { href: path(locale, "legal"), label: t.footer.legal },
-    { href: path(locale, "terms"), label: t.footer.terms },
-    { href: path(locale, "privacy"), label: t.footer.privacy },
-  ];
-  // href typé « string » : un lien Facebook vide (CONTACT.facebookHref = "") reste possible et s'affiche alors sans lien.
+/** Un lien du menu : une page du site (Link) ou un autre site (nouvel onglet, sans transmettre la page d'origine). */
+function MenuItemLink({ link, className }: { link: MenuLink; className: string }) {
+  if (link.external) {
+    return (
+      <a href={link.href} target="_blank" rel="noopener noreferrer" className={className}>
+        {link.label}
+      </a>
+    );
+  }
+  return (
+    <Link href={link.href} className={className}>
+      {link.label}
+    </Link>
+  );
+}
+
+export async function Footer({ locale, t }: { locale: Locale; t: Messages }) {
+  // Étape 10.1 : les liens du pied de page et les liens légaux viennent du menu du back-office (secours : le menu du code).
+  const { footer: links, legal } = await getMenu(locale, t);
+  // Étape 10.2 : les liens Facebook et LinkedIn viennent des coordonnées du back-office (secours : celles du code).
+  const contact = await getContact();
+  // href typé « string » : un lien Facebook vide reste possible et s'affiche alors sans lien.
   const social: { name: string; href: string; Icon: typeof FacebookFill }[] = [
-    { name: t.footer.facebook, href: CONTACT.facebookHref, Icon: FacebookFill },
-    { name: t.footer.linkedin, href: CONTACT.linkedinHref, Icon: LinkedinFill },
+    { name: t.footer.facebook, href: contact.facebookHref, Icon: FacebookFill },
+    { name: t.footer.linkedin, href: contact.linkedinHref, Icon: LinkedinFill },
   ];
 
   return (
@@ -36,9 +46,7 @@ export function Footer({ locale, t }: { locale: Locale; t: Messages }) {
           <ul className="flex flex-wrap gap-x-[18px] gap-y-2 text-[13px] font-semibold max-md:gap-y-0">
             {links.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className="hover:underline max-md:block max-md:py-2.5">
-                  {l.label}
-                </Link>
+                <MenuItemLink link={l} className="hover:underline max-md:block max-md:py-2.5" />
               </li>
             ))}
           </ul>
@@ -65,9 +73,7 @@ export function Footer({ locale, t }: { locale: Locale; t: Messages }) {
           <ul className="flex flex-wrap gap-x-1">
             {legal.map((l, i) => (
               <li key={l.href}>
-                <Link href={l.href} className="hover:underline max-md:inline-block max-md:py-2">
-                  {l.label}
-                </Link>
+                <MenuItemLink link={l} className="hover:underline max-md:inline-block max-md:py-2" />
                 {i < legal.length - 1 && <span aria-hidden="true"> ·</span>}
               </li>
             ))}

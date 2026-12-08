@@ -7,12 +7,12 @@ import { path } from "@/lib/paths";
 import { FORM_RECIPIENT, PAGES } from "@/lib/site";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "trial");
   return buildMetadata(params, "trial", t.seo.trial);
 }
 
 export default async function TrialPage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "trial");
   return (
     <div className="page-ends-navy relative isolate overflow-hidden bg-navy pb-[141px] pt-[115px] short:pt-10 max-md:pb-16 max-md:pt-8">
       {/* Photo de terrain en fond : le voile marine (relevé sur la maquette) est plein en haut et en bas, à 50 % au milieu. */}

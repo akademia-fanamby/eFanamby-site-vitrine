@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/sections/legal-page";
+import { getTexteRiche } from "@/lib/blocs";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
-  // Texte pas encore rédigé : la page n'est pas indexée.
-  return { ...(await buildMetadata(params, "terms", t.seo.terms)), robots: { index: false, follow: true } };
+  const { t } = await loadPage(params, "terms");
+  // Texte en attente de relecture : par défaut la page n'est pas indexée ; la base (T page, case « indexable ») a le dernier mot.
+  return buildMetadata(params, "terms", t.seo.terms);
 }
 
 export default async function TermsPage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
-  return <LegalPage lang={lang} t={t} title={t.seo.terms.title} />;
+  const { lang, t } = await loadPage(params, "terms");
+  // Étape 10.4.1 : le texte vient du back-office (bloc « texte_riche » de la page) ; sans texte, la page garde « en cours de rédaction ».
+  const texte = await getTexteRiche(lang, "terms");
+  return <LegalPage lang={lang} t={t} title={t.seo.terms.title} texte={texte} />;
 }

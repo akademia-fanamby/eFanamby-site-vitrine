@@ -8,12 +8,12 @@ import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "pricing");
   return buildMetadata(params, "pricing", t.seo.pricing);
 }
 
 export default async function PricingPage({ params }: PageProps) {
-  const { lang, t } = await loadPage(params);
+  const { lang, t } = await loadPage(params, "pricing");
   const p = t.pricing;
   const trialHref = path(lang, "trial");
 

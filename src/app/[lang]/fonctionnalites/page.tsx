@@ -5,12 +5,12 @@ import type { ImageKey } from "@/lib/images";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "features");
   return buildMetadata(params, "features", t.seo.features);
 }
 
 export default async function FeaturesPage({ params }: PageProps) {
-  const { t } = await loadPage(params);
+  const { t } = await loadPage(params, "features");
   const f = t.features;
 
   return (

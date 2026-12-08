@@ -7,13 +7,13 @@ import { LanguageMenu, type LanguageItem } from "./language-menu";
 import { NavLinks, type NavItem } from "./nav-links";
 
 /** Menu des petits écrans : bouton burger qui ouvre un panneau plein écran sous l'en-tête. */
-export function MobileMenu({ items, navLabel, openLabel, closeLabel, trial, trialHref, locale, languages, languageLabel, languageSoon }: {
+export function MobileMenu({ items, navLabel, openLabel, closeLabel, trial, locale, languages, languageLabel, languageSoon }: {
   items: NavItem[];
   navLabel: string;
   openLabel: string;
   closeLabel: string;
-  trial: string;
-  trialHref: string;
+  /** Le bouton « Essai gratuit » du menu du back-office ; null = le bouton est masqué. */
+  trial: NavItem | null;
   locale: string;
   languages: LanguageItem[];
   languageLabel: string;
@@ -44,9 +44,11 @@ export function MobileMenu({ items, navLabel, openLabel, closeLabel, trial, tria
           <div className="wrap flex min-h-full flex-col justify-between gap-10 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] pt-4">
             {/* Hors maquette (elle ne montre que les cinq liens) : « Essai gratuit » et la langue sont gardés en haut du panneau. */}
             <div className="flex flex-col items-start gap-5">
-              <Button href={trialHref} icon="arrow-box" full>
-                {trial}
-              </Button>
+              {trial && (
+                <Button href={trial.href} external={trial.external} icon="arrow-box" full>
+                  {trial.label}
+                </Button>
+              )}
               <LanguageMenu current={locale} items={languages} label={languageLabel} soon={languageSoon} variant="list" />
             </div>
             <NavLinks
