@@ -3,6 +3,7 @@ import { FeatureCards } from "@/components/sections/feature-cards";
 import { Photo } from "@/components/ui/photo";
 import type { ImageKey } from "@/lib/images";
 import { getFonctionnalites } from "@/lib/fonctionnalites";
+import { getModes } from "@/lib/modes";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -21,6 +22,11 @@ export default async function FeaturesPage({ params }: PageProps) {
   const gridTitle = cartes?.titre ?? f.gridTitle;
   const gridAccent = cartes?.titre ? (cartes.accent ?? "") : f.gridAccent;
 
+  // Étape 10.4.2.3.3.1 : les modes du haut de page (cartes vitrées « Mode direct », « Mode post-match ») viennent du back-office ; sans réponse
+  // de l'API, ceux des fichiers de langue. Trois au plus (le bandeau tient sur une ligne).
+  const modesLus = await getModes(lang);
+  const modes = modesLus ? modesLus.map((m) => ({ key: m.id, title: m.titre, text: m.texte })) : f.modes.map((m) => ({ key: m.title, title: m.title, text: m.text }));
+
   return (
     <>
       {/* HERO */}
@@ -35,10 +41,10 @@ export default async function FeaturesPage({ params }: PageProps) {
             <p className="t-body mt-4 max-w-[470px] text-mint/85 max-lg:max-w-none md:mt-8 md:text-[18px]! md:leading-[1.55]! xl:max-w-[500px] min-[1440px]:max-w-[560px]">{f.text}</p>
           </div>
           <ul className="mt-[clamp(72px,16svh,200px)] flex gap-7 max-xl:mt-[160px] max-xl:gap-4 max-lg:mt-10 max-md:mt-6 max-md:flex-col max-md:gap-4">
-            {f.modes.map((m) => (
-              <li key={m.title} className="glass cut-br rc flex h-[95px] w-[238px] flex-col justify-center rounded-[16px] px-4 text-mint [--cut:24px] [--r:16px] max-xl:w-[232px] max-md:w-full min-[1440px]:h-[108px] min-[1440px]:w-[264px] min-[1440px]:px-5">
+            {modes.map((m) => (
+              <li key={m.key} className="glass cut-br rc flex h-[95px] w-[238px] flex-col justify-center rounded-[16px] px-4 text-mint [--cut:24px] [--r:16px] max-xl:w-[232px] max-md:w-full min-[1440px]:h-[108px] min-[1440px]:w-[264px] min-[1440px]:px-5">
                 <p className="m-0 text-[24px] font-bold leading-[1.2] tracking-[-0.02em] max-xl:text-[22px] min-[1440px]:text-[26px] max-md:text-[24px]">{m.title}</p>
-                <p className="m-0 mt-0.5 text-[14px] min-[1440px]:text-[15px]">{m.text}</p>
+                {m.text !== "" && <p className="m-0 mt-0.5 text-[14px] min-[1440px]:text-[15px]">{m.text}</p>}
               </li>
             ))}
           </ul>
