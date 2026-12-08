@@ -28,6 +28,8 @@ export type ElementLu = {
   texte: string | null;
   /** Nom d'icône (colonne « icone » de T élément : « translate », « stats »…), ou null (absente ou de forme inattendue). Le site choisit lui-même l'icône correspondante. */
   icone: string | null;
+  /** Code de style (colonne « style » de T élément : « sombre », « clair »…), ou null (absent ou de forme inattendue). Le site choisit lui-même l'aspect correspondant. */
+  style: string | null;
   /** null : l'élément n'a pas de chiffre (une question de FAQ, par exemple). */
   chiffre: ChiffreLu | null;
 };
@@ -37,7 +39,8 @@ const MAX_TITRE = 300;
 const MAX_TEXTE = 5000;
 const MAX_VALEUR = 999_999_999;
 const MAX_AFFIXE = 10;
-// Un nom d'icône : minuscules, chiffres, « _ » et « - », 30 caractères au plus (la taille de la colonne). Autre forme : pas d'icône (jamais un refus de la ligne).
+// Un nom d'icône ou un code de style : minuscules, chiffres, « _ » et « - », 30 caractères au plus (la taille des colonnes). Autre forme : pas
+// d'icône, pas de style (jamais un refus de la ligne).
 const NOM_ICONE = /^[a-z][a-z0-9_-]{0,29}$/;
 
 function texte(value: unknown, max: number): string | null | undefined {
@@ -60,6 +63,9 @@ function icone(value: unknown): string | null {
   return typeof value === "string" && NOM_ICONE.test(value) ? value : null;
 }
 
+// Un code de style (T style élément : « sombre », « clair », « violet », « contour ») a la même forme qu'un nom d'icône.
+const style = icone;
+
 // undefined = chiffre invalide (la ligne est refusée) ; null = pas de chiffre sur cet élément.
 function chiffre(r: { chiffreCle?: unknown; chiffreValeur?: unknown; chiffrePrefixe?: unknown; chiffreSuffixe?: unknown }): ChiffreLu | null | undefined {
   if (r.chiffreCle === null || r.chiffreCle === undefined) return null;
@@ -79,7 +85,7 @@ export function buildElements(locale: Locale, blocId: number, rows: unknown[]): 
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
     const r = row as {
-      id?: unknown; blocId?: unknown; ordre?: unknown; langue?: unknown; titre?: unknown; texte?: unknown; icone?: unknown;
+      id?: unknown; blocId?: unknown; ordre?: unknown; langue?: unknown; titre?: unknown; texte?: unknown; icone?: unknown; style?: unknown;
       chiffreCle?: unknown; chiffreValeur?: unknown; chiffrePrefixe?: unknown; chiffreSuffixe?: unknown;
     };
     // Si l'API ignorait un filtre, on ne garde que le bon bloc et la bonne langue.
@@ -99,7 +105,7 @@ export function buildElements(locale: Locale, blocId: number, rows: unknown[]): 
       continue;
     }
     vus.add(r.id);
-    elements.push({ id: r.id, ordre: r.ordre, titre, texte: corps, icone: icone(r.icone), chiffre: nombre });
+    elements.push({ id: r.id, ordre: r.ordre, titre, texte: corps, icone: icone(r.icone), style: style(r.style), chiffre: nombre });
   }
   elements.sort((a, b) => a.ordre - b.ordre || a.id - b.id);
   return { elements, refuses };

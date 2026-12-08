@@ -59,7 +59,7 @@ describe("buildElements : les lignes de v_element", () => {
     const { elements, refuses } = buildElements("fr", 4, [row({ id: 3, ordre: 20 }), row({ id: 2, ordre: 10 }), row({ id: 4, ordre: 10 })]);
     expect(refuses).toBe(0);
     expect(elements.map((e) => e.id)).toEqual([2, 4, 3]);
-    expect(elements[0]).toEqual({ id: 2, ordre: 10, titre: "Comment sont facturées les offres ?", texte: "Au match.", icone: null, chiffre: null });
+    expect(elements[0]).toEqual({ id: 2, ordre: 10, titre: "Comment sont facturées les offres ?", texte: "Au match.", icone: null, style: null, chiffre: null });
   });
 
   it("ignore les lignes d'un autre bloc ou d'une autre langue (si l'API ignorait un filtre)", async () => {
@@ -182,6 +182,29 @@ describe("buildElements : l'icône d'un élément", () => {
     const { buildElements } = await load();
     const nom = "a" + "b".repeat(29);
     expect(buildElements("fr", 4, [row({ icone: nom })]).elements[0].icone).toBe(nom);
+  });
+});
+
+describe("buildElements : le style d'un élément", () => {
+  it("garde un code de style bien formé (sombre, clair…)", async () => {
+    const { buildElements } = await load();
+    const { elements } = buildElements("fr", 4, [row({ id: 1, style: "sombre" }), row({ id: 2, ordre: 2, style: "clair" })]);
+    expect(elements.map((e) => e.style)).toEqual(["sombre", "clair"]);
+  });
+
+  it("absent, vide, trop long, de mauvais type ou de forme inattendue : null, sans refuser la ligne", async () => {
+    const { buildElements } = await load();
+    const mauvais = [null, "", "Sombre", "a b", "<b>", "x".repeat(31), 5, { a: 1 }, "../etc"];
+    const { elements, refuses } = buildElements("fr", 4, mauvais.map((style, i) => row({ id: i + 1, ordre: i + 1, style })));
+    expect(refuses).toBe(0);
+    expect(elements).toHaveLength(mauvais.length);
+    expect(elements.every((e) => e.style === null)).toBe(true);
+  });
+
+  it("le style et l'icône sont lus séparément", async () => {
+    const { buildElements } = await load();
+    const { elements } = buildElements("fr", 4, [row({ icone: "ball", style: "sombre" })]);
+    expect(elements[0]).toMatchObject({ icone: "ball", style: "sombre" });
   });
 });
 

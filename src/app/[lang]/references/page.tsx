@@ -7,8 +7,10 @@ import { Faq } from "@/components/ui/faq";
 import { Photo } from "@/components/ui/photo";
 import { PREVIEW } from "@/i18n/config";
 import { cn } from "@/lib/cn";
+import { getCas } from "@/lib/cas";
 import { getChiffres, lignesTitre } from "@/lib/chiffres";
 import { getFaq } from "@/lib/faq";
+import { choisirFondCas, choisirIconeCas, type NomIconeCas } from "@/lib/icones-cas";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
@@ -20,12 +22,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 // Icônes confirmées par la stagiaire (16/11) : trophée = CFFA, ballon = Barea (qualifications CAN 2027), coureur = Toki, flèches = Disciples FC.
 // Échange du 27/11 : le contenu (icône + texte) des deux premières cartes est inversé, les fonds restent à leur place :
 // carte sombre (1re) = Barea / ballon, carte claire (2e) = CFFA / trophée. L'ordre des textes dans les fichiers de langue suit (cases[0] = Barea, cases[1] = CFFA).
-const CASE_STYLE = [
-  { Icon: SoccerBallFill, size: 38, dark: true },
-  { Icon: TrophyFill, size: 44, dark: false },
-  { Icon: PersonRunFill, size: 38, dark: false },
-  { Icon: ArrowsLeftRightFill, size: 36, dark: true },
-] as const;
+// Étape 10.4.2.3.3.2 : l'icône et le fond de chaque cas viennent de son nom d'icône et de son style (voir lib/icones-cas.ts) ; sans eux, de sa position
+// (ballon sombre, trophée clair, coureur clair, flèches sombres : l'aspect d'origine).
+const ICONES_CAS = {
+  ball: { Icon: SoccerBallFill, size: 38 },
+  trophy: { Icon: TrophyFill, size: 44 },
+  run: { Icon: PersonRunFill, size: 38 },
+  swap: { Icon: ArrowsLeftRightFill, size: 36 },
+} as const satisfies Record<NomIconeCas, unknown>;
 
 export default async function ReferencesPage({ params }: PageProps) {
   const { lang, t } = await loadPage(params, "references");
@@ -39,6 +43,15 @@ export default async function ReferencesPage({ params }: PageProps) {
   const faq = (faqLue ? faqLue.items : r.faq)
     .filter((f) => f.a !== null || PREVIEW)
     .map((f) => ({ q: f.q, a: f.a ?? "[À rédiger avec l'équipe e-Fanamby]" }));
+  // Étape 10.4.2.3.3.2 : les cas concrets (titre, texte, icône, fond) et le titre de la section viennent du back-office ; sans réponse de l'API, ceux des
+  // fichiers de langue (l'icône et le fond suivent alors la position).
+  const casLus = await getCas(lang);
+  const cas = (casLus
+    ? casLus.items.map((c) => ({ key: c.id, title: c.titre, text: c.texte, icone: c.icone, style: c.style }))
+    : r.cases.map((c) => ({ key: c.title, title: c.title, text: c.text, icone: null, style: null }))
+  ).map((c, i) => ({ key: c.key, title: c.title, text: c.text, ...ICONES_CAS[choisirIconeCas(c.icone, i)], sombre: choisirFondCas(c.style, i) === "sombre" }));
+  const casTitle = casLus?.titre ?? r.casesTitle;
+  const casAccent = casLus?.titre ? (casLus.accent ?? "") : r.casesAccent;
 
   return (
     <>
@@ -83,19 +96,19 @@ export default async function ReferencesPage({ params }: PageProps) {
       <section className="sheet pb-[44px] pt-[100px] max-md:pb-6 max-md:pt-14">
         <div className="wrap grid grid-cols-[558px_270px_270px] justify-between gap-x-5 gap-y-5 max-xl:grid-cols-2 max-md:grid-cols-1">
           <h2 className="t-h2 col-span-1 m-0 max-xl:col-span-2 max-md:col-span-1">
-            {r.casesTitle}
+            {casTitle}
             <br />
-            <span className="text-violet">{r.casesAccent}</span>
+            <span className="text-violet">{casAccent}</span>
           </h2>
-          {r.cases.slice(0, 2).map((c, i) => (
-            <CaseCard key={c.title} {...c} style={CASE_STYLE[i]} className={i === 0 ? "max-xl:order-1" : "max-xl:order-2"} />
+          {cas.slice(0, 2).map((c, i) => (
+            <CaseCard key={c.key} title={c.title} text={c.text} Icon={c.Icon} size={c.size} sombre={c.sombre} className={i === 0 ? "max-xl:order-1" : "max-xl:order-2"} />
           ))}
           <div data-reveal className="relative h-[230px] overflow-hidden rounded-[16px] cut-tr-bl rc [--cut:30px] [--r:16px] max-xl:order-5 max-xl:col-span-2 max-md:hidden">
             <Photo name="tacticalBoard" alt={t.alt.tacticalBoard} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 558px" />
             <div aria-hidden="true" className="absolute inset-0 bg-navy/35" />
           </div>
-          {r.cases.slice(2).map((c, i) => (
-            <CaseCard key={c.title} {...c} style={CASE_STYLE[i + 2]} className={i === 0 ? "max-xl:order-4" : "max-xl:order-3"} />
+          {cas.slice(2).map((c, i) => (
+            <CaseCard key={c.key} title={c.title} text={c.text} Icon={c.Icon} size={c.size} sombre={c.sombre} className={i === 0 ? "max-xl:order-4" : "max-xl:order-3"} />
           ))}
         </div>
       </section>
@@ -125,21 +138,20 @@ export default async function ReferencesPage({ params }: PageProps) {
   );
 }
 
-function CaseCard({ title, text, style, className }: { title: string; text: string; style: (typeof CASE_STYLE)[number]; className?: string }) {
-  const { Icon, size, dark } = style;
+function CaseCard({ title, text, Icon, size, sombre, className }: { title: string; text: string; Icon: (typeof ICONES_CAS)[NomIconeCas]["Icon"]; size: number; sombre: boolean; className?: string }) {
   return (
     <article
       data-reveal
       className={cn(
         "cut-tr-bl rc relative flex h-[230px] flex-col justify-between rounded-[16px] px-6 pb-6 pt-[26px] [--cut:30px] [--r:16px]",
-        dark ? "bg-[linear-gradient(180deg,#07072f_0%,#2a10b4_100%)] text-white" : "bg-[#d6f7e9] text-navy",
+        sombre ? "bg-[linear-gradient(180deg,#07072f_0%,#2a10b4_100%)] text-white" : "bg-[#d6f7e9] text-navy",
         className,
       )}
     >
       <Icon size={size} />
       <div>
         <h3 className="m-0 max-w-[200px] text-[18px] font-semibold leading-[1.2]">{title}</h3>
-        <p className="m-0 mt-3 max-w-[204px] text-[14px] leading-[1.25]">{text}</p>
+        {text !== "" && <p className="m-0 mt-3 max-w-[204px] text-[14px] leading-[1.25]">{text}</p>}
       </div>
     </article>
   );
