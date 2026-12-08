@@ -2,11 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, FeatureIcons } from "@/components/icons";
+import { choisirIcone } from "@/lib/icones-fonctionnalites";
 
-// Une icône Phosphor (graisse regular) par carte, dans l'ordre de la maquette.
-const ICON_ORDER = ["translate", "dashboard", "matches", "stats", "player", "multi", "tactical", "report", "players"] as const;
-
-type Item = { title: string; text: string; details: readonly string[] };
+/** `icon` : le nom d'icône de la carte (back-office) ; absent ou inconnu, la carte prend l'icône de sa position (voir lib/icones-fonctionnalites.ts). `key` : clé stable (le numéro de l'élément) ; absente, le titre sert de clé. */
+type Item = { key?: string | number; title: string; text: string; details: readonly string[]; icon?: string | null };
 
 /** Hauteur qu'une carte demande une fois ouverte : marges + pastille + titre + texte + détail (le détail replié garde sa hauteur naturelle dans scrollHeight). */
 function openHeight(li: HTMLElement): number {
@@ -20,7 +19,7 @@ function openHeight(li: HTMLElement): number {
 }
 
 /**
- * Grille des 9 fonctionnalités (page Fonctionnalités). Modèle Figma du 23/11 : carte #DDECF4 au repos, violette quand elle est ouverte.
+ * Grille des fonctionnalités (page Fonctionnalités). Modèle Figma du 23/11 : carte #DDECF4 au repos, violette quand elle est ouverte.
  *
  * - Ordinateur (souris) : la carte s'ouvre au survol, et aussi quand elle prend le focus au clavier (Tab). Tout est géré par le CSS (.fc dans globals.css).
  *   Un clic sur la carte (flèche comprise) l'« épingle » : elle reste sur son détail même quand la souris la quitte. Un second clic la referme tout de suite (même souris dessus) ;
@@ -69,10 +68,10 @@ export function FeatureCards({ items }: { items: readonly Item[] }) {
   return (
     <ul ref={grid} className="mt-[56px] grid grid-cols-3 gap-9 [grid-auto-rows:1fr] max-xl:gap-6 max-[1100px]:grid-cols-2 max-md:mt-8 max-md:grid-cols-1 max-md:gap-4">
       {items.map((item, i) => {
-        const Icon = FeatureIcons[ICON_ORDER[i]];
+        const Icon = FeatureIcons[choisirIcone(item.icon, i)];
         const isOpen = open === i;
         return (
-          <li key={item.title} data-reveal data-reveal-delay={i % 3} data-open={isOpen} data-closed={calm === i} className="fc" onMouseLeave={() => release(i)}>
+          <li key={item.key ?? item.title} data-reveal data-reveal-delay={i % 3} data-open={isOpen} data-closed={calm === i} className="fc" onMouseLeave={() => release(i)}>
             <span aria-hidden="true" className="fc-tile">
               <Icon size={28} />
             </span>
@@ -91,11 +90,13 @@ export function FeatureCards({ items }: { items: readonly Item[] }) {
               <p className="fc-text">{item.text}</p>
               <div id={`fc-more-${i}`} className="fc-more">
                 <div className="fc-more-in">
-                  <ul className="fc-list">
-                    {item.details.map((d) => (
-                      <li key={d}>{d}</li>
-                    ))}
-                  </ul>
+                  {item.details.length > 0 && (
+                    <ul className="fc-list">
+                      {item.details.map((d, j) => (
+                        <li key={`${j}-${d}`}>{d}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </div>
             </div>

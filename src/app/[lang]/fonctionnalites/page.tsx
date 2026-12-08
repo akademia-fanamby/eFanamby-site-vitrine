@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FeatureCards } from "@/components/sections/feature-cards";
 import { Photo } from "@/components/ui/photo";
 import type { ImageKey } from "@/lib/images";
+import { getFonctionnalites } from "@/lib/fonctionnalites";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -10,8 +11,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function FeaturesPage({ params }: PageProps) {
-  const { t } = await loadPage(params, "features");
+  const { lang, t } = await loadPage(params, "features");
   const f = t.features;
+
+  // Étape 10.4.2.3.2 : les fonctionnalités (titre, texte, icône, puces) et le titre de la grille viennent du back-office ; sans réponse de l'API,
+  // les neuf fonctionnalités des fichiers de langue (l'icône suit alors la position : voir lib/icones-fonctionnalites.ts).
+  const cartes = await getFonctionnalites(lang);
+  const items = cartes ? cartes.items.map((c) => ({ key: c.id, title: c.titre, text: c.texte, details: c.details, icon: c.icone })) : f.items;
+  const gridTitle = cartes?.titre ?? f.gridTitle;
+  const gridAccent = cartes?.titre ? (cartes.accent ?? "") : f.gridAccent;
 
   return (
     <>
@@ -41,13 +49,13 @@ export default async function FeaturesPage({ params }: PageProps) {
         </div>
       </section>
 
-      {/* GRILLE DES 9 FONCTIONNALITÉS */}
+      {/* GRILLE DES FONCTIONNALITÉS (9 à l'origine) */}
       <section className="sheet pb-[93px] pt-[64px] max-md:pt-12">
         <div className="wrap">
           <h2 className="t-h2 m-0">
-            {f.gridTitle} <span className="text-violet">{f.gridAccent}</span>
+            {gridTitle} <span className="text-violet">{gridAccent}</span>
           </h2>
-          <FeatureCards items={f.items} />
+          <FeatureCards items={items} />
         </div>
       </section>
 
