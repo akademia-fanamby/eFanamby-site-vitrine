@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { FeatureCards } from "@/components/sections/feature-cards";
 import { Photo } from "@/components/ui/photo";
+import { getBloc } from "@/lib/blocs";
 import { getFonctionnalites } from "@/lib/fonctionnalites";
+import { imageDuCode } from "@/lib/images";
+import { getImage } from "@/lib/images-blocs";
 import { getModes } from "@/lib/modes";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { choisirPhotoPublic } from "@/lib/photos-publics";
@@ -27,6 +30,11 @@ export default async function FeaturesPage({ params }: PageProps) {
   // de l'API, ceux des fichiers de langue. Trois au plus (le bandeau tient sur une ligne).
   const modesLus = await getModes(lang);
   const modes = modesLus ? modesLus.map((m) => ({ key: m.id, title: m.titre, text: m.texte })) : f.modes.map((m) => ({ key: m.title, title: m.title, text: m.text }));
+
+  // Étape 10.4.3 : la grande photo de l'ordinateur (en haut à droite) est choisie dans le back-office, avec son texte alternatif, sur le bloc des
+  // modes ; sans réponse de l'API, ou sans lien dans le bloc, l'image du code (la même qu'avant). Les photos des publics, elles, suivent le nom du public.
+  const blocModes = await getBloc(lang, "features", "hero", "modes");
+  const imgOrdinateur = await getImage(lang, blocModes, "principale", imageDuCode("laptopHands", t.alt.laptopHands));
 
   // Étape 10.4.2.3.3.3 : les trois publics (titre, texte, photo) et le titre de la section viennent du back-office ; sans réponse de l'API, ceux
   // des fichiers de langue (la photo suit alors la position : voir lib/photos-publics.ts). Chaque public porte le nom de SA photo : masquer ou
@@ -62,7 +70,7 @@ export default async function FeaturesPage({ params }: PageProps) {
         </div>
         {/* Image agrandie (≥ 1280 px de large) : largeur --lh-w = 1,68 × (hauteur d'écran − 156 px) pour que l'ordinateur occupe tout le premier écran comme sur l'Accueil, plafonnée à droite (73,6 % de la largeur − 9 px, ou − 94 px dès 1440 px car les cartes sont plus larges) pour ne jamais toucher le texte, jamais sous 920 px ni au-delà de 1240 px. Le débord à droite (mains) garde la même proportion : 11,2 % de la largeur. */}
         <div className="pointer-events-none absolute right-[calc(var(--lh-w)*-0.112)] bottom-[39px] w-[var(--lh-w)] [--lh-w:max(920px,min(calc((100svh-156px)*1.68),calc(73.6vw-9px),1240px))] min-[1440px]:[--lh-w:max(920px,min(calc((100svh-156px)*1.68),calc(73.6vw-94px),1240px))] max-xl:-right-[70px] max-xl:-bottom-10 max-xl:w-[660px] max-lg:relative max-lg:bottom-auto max-lg:left-1/2 max-lg:mt-4 max-lg:w-[min(124%,820px)] max-lg:max-w-none max-lg:-translate-x-1/2 max-md:left-0 max-md:-mt-6 max-md:w-[152%] max-md:-translate-x-[17%]">
-          <Photo name="laptopHands" alt={t.alt.laptopHands} priority className="h-auto w-full" sizes="(max-width: 767px) 152vw, (max-width: 1024px) 124vw, 1100px" />
+          <Photo image={imgOrdinateur} priority className="h-auto w-full" sizes="(max-width: 767px) 152vw, (max-width: 1024px) 124vw, 1100px" />
         </div>
       </section>
 

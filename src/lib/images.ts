@@ -15,3 +15,15 @@ export const IMG = {
   ball: { src: "/images/ballon-etoiles.webp", width: 314, height: 314 },
 } as const;
 export type ImageKey = keyof typeof IMG;
+
+/**
+ * Une image prête à afficher (étape 10.4.3) : celle du code (« imageDuCode ») ou celle choisie dans le back-office (src/lib/images-blocs.ts).
+ * Le texte alternatif est déjà décidé : vide = image décorative (le lecteur d'écran la passe).
+ */
+export type ImageSite = { src: string; width: number; height: number; alt: string };
+
+/** L'image du code (celle d'avant l'étape 10.4.3), avec son texte alternatif : elle sert de secours quand l'API ne répond pas. */
+export function imageDuCode(name: ImageKey, alt: string): ImageSite {
+  const { src, width, height } = IMG[name];
+  return { src, width, height, alt };
+}

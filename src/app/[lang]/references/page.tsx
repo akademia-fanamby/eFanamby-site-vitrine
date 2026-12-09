@@ -13,6 +13,8 @@ import { getCas } from "@/lib/cas";
 import { getChiffres, lignesTitre } from "@/lib/chiffres";
 import { getFaq } from "@/lib/faq";
 import { choisirFondCas, choisirIconeCas, type NomIconeCas } from "@/lib/icones-cas";
+import { imageDuCode } from "@/lib/images";
+import { getImage } from "@/lib/images-blocs";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
@@ -62,6 +64,14 @@ export default async function ReferencesPage({ params }: PageProps) {
     getBoutons(lang, blocCta, [boutonDuCode("cta", t.common.trial, path(lang, "trial"), "plein", "arrow-box")]),
   ]);
 
+  // Étape 10.4.3 : la photo de la cérémonie (fond de la carte des chiffres) et celle du tableau tactique (au milieu de la grille des cas) sont
+  // choisies dans le back-office, chacune sur son bloc, avec leur texte alternatif ; sans réponse de l'API, ou sans lien, les images du code.
+  const [blocChiffres, blocCas] = await Promise.all([getBloc(lang, "references", "chiffres"), getBloc(lang, "references", "cartes", "cas")]);
+  const [imgCeremonie, imgTableau] = await Promise.all([
+    getImage(lang, blocChiffres, "principale", imageDuCode("ceremony", t.alt.ceremony)),
+    getImage(lang, blocCas, "principale", imageDuCode("tacticalBoard", t.alt.tacticalBoard)),
+  ]);
+
   return (
     <>
       {/* HERO */}
@@ -93,7 +103,7 @@ export default async function ReferencesPage({ params }: PageProps) {
           </div>
           {/* Photo : fond de toute la carte sur desktop ; sous 1024 px, bloc placé après le texte, dont le haut se fond dans le marine. */}
           <div className="absolute inset-0 -z-10 overflow-hidden rounded-[16px] max-lg:relative max-lg:inset-auto max-lg:z-0 max-lg:mt-8 max-lg:h-[440px] max-md:mt-6 max-md:h-[360px]">
-            <Photo name="ceremony" alt={t.alt.ceremony} priority className="absolute inset-0 size-full object-cover max-lg:object-[74%_50%]" sizes="(max-width: 1280px) 100vw, 1137px" />
+            <Photo image={imgCeremonie} priority className="absolute inset-0 size-full object-cover max-lg:object-[74%_50%]" sizes="(max-width: 1280px) 100vw, 1137px" />
             <div aria-hidden="true" className="absolute inset-0 bg-navy/50" />
             <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(90deg,#06062d_0%,#06062d_31%,rgb(6_6_45/0.78)_40%,rgb(6_6_45/0.42)_52%,rgb(6_6_45/0.1)_62%,transparent_66%),linear-gradient(180deg,transparent_72%,rgb(6_6_45/0.55)_100%)] max-lg:bg-[linear-gradient(180deg,#06062d_0%,rgb(6_6_45/0.82)_14%,rgb(6_6_45/0.35)_36%,transparent_60%),linear-gradient(0deg,rgb(6_6_45/0.6)_0%,transparent_26%)]" />
             <p className="absolute bottom-6 right-6 m-0 text-[14px] text-mint/70 max-lg:bottom-4 max-lg:right-4">{r.caption}</p>
@@ -113,7 +123,7 @@ export default async function ReferencesPage({ params }: PageProps) {
             <CaseCard key={c.key} title={c.title} text={c.text} Icon={c.Icon} size={c.size} sombre={c.sombre} className={i === 0 ? "max-xl:order-1" : "max-xl:order-2"} />
           ))}
           <div data-reveal className="relative h-[230px] overflow-hidden rounded-[16px] cut-tr-bl rc [--cut:30px] [--r:16px] max-xl:order-5 max-xl:col-span-2 max-md:hidden">
-            <Photo name="tacticalBoard" alt={t.alt.tacticalBoard} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 558px" />
+            <Photo image={imgTableau} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 558px" />
             <div aria-hidden="true" className="absolute inset-0 bg-navy/35" />
           </div>
           {cas.slice(2).map((c, i) => (

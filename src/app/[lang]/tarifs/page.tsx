@@ -6,6 +6,8 @@ import { Photo } from "@/components/ui/photo";
 import { getBloc } from "@/lib/blocs";
 import { boutonDuCode, getBoutons } from "@/lib/boutons";
 import { getFaq } from "@/lib/faq";
+import { imageDuCode } from "@/lib/images";
+import { getImage } from "@/lib/images-blocs";
 import { appliquerPrix, celluleDuCode, getOffres, getTableau, prixParCle, type CelluleLue, type LigneLue, type PlanLu } from "@/lib/offres";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
@@ -40,6 +42,9 @@ export default async function PricingPage({ params }: PageProps) {
     ]),
   ]);
   const boutonCarte = boutonsCartes[0] ?? null;
+  // Étape 10.4.3 : la photo du clavier (à côté de la FAQ) est choisie dans le back-office, sur le bloc de la FAQ, avec son texte alternatif ; sans réponse
+  // de l'API, ou sans lien, l'image du code (la même qu'avant).
+  const imgClavier = await getImage(lang, blocFaq, "principale", imageDuCode("keyboard", t.alt.keyboard));
   // Sous les questions : les liens de texte ; sur la photo : les boutons (les autres styles).
   const liensFaq = boutonsFaq.filter((b) => b.style === "lien");
   const boutonsPhoto = boutonsFaq.filter((b) => b.style !== "lien");
@@ -182,7 +187,7 @@ export default async function PricingPage({ params }: PageProps) {
               />
             </div>
             <div className="relative h-[576px] overflow-hidden rounded-[16px] max-xl:h-[360px]">
-              <Photo name="keyboard" alt={t.alt.keyboard} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 491px" />
+              <Photo image={imgClavier} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 491px" />
               <div aria-hidden="true" className="absolute inset-0 bg-navy/50" />
               <GroupeBoutons
                 boutons={boutonsPhoto}

@@ -80,6 +80,7 @@ site/
 │  ├─ lib/
 │  │  ├─ site.ts                ← adresses des pages, contacts, destinataire
 │  │  ├─ images.ts              ← liste des images + dimensions
+│  │  ├─ images-blocs.ts        ← image de chaque bloc (T média de bloc : fichier, dimensions, texte alternatif ; secours : image du code)
 │  │  ├─ mail.ts, validation.ts ← envoi (équipe + confirmation) et contrôle des formulaires
 │  │  ├─ offres.ts              ← cartes des offres + tableau comparatif de Tarifs (lus dans le back-office ; secours : fichiers de langue)
 │  │  ├─ boutons.ts             ← boutons et liens d'appel à l'action des pages (T bouton : libellé, adresse, style, icône ; secours : boutons du code)
@@ -105,6 +106,8 @@ Règle simple : **le texte est dans `src/i18n/messages/`, l'apparence est dans l
 > **Page Tarifs, quand le site est branché au back-office (étape 10.5.3).** Le **prix**, les **cartes des offres** (nom, unité, type, liste de fonctionnalités) et le **tableau comparatif** viennent alors du back-office (T offre, T offre fonctionnalité, T tableau ligne, T tableau cellule). Les `pricing.plans` et `pricing.rows` des fichiers de langue ne servent plus que de **secours** (API éteinte, `EFANAMBY_API_URL` vide, bloc de la page en brouillon). Pour changer un prix « en vrai » : le back-office. Pour que le secours reste à jour, le changer aussi dans les 4 fichiers. **La FAQ de Tarifs cite les prix par des repères** (`{prix:club_coach}`, `{prix:medias}`, `{prix:federations}`, `{prix:scouting}`, étape 10.5.4) que le site remplace par le prix de l'offre : un prix changé dans T offre change aussi la phrase de la FAQ. Détail : `05_documentation/ETAPE_10_GUIDE.md`, sections 10.5.3 et 10.5.4.
 
 > **Boutons et bandeaux d'appel à l'action (étape 10.4.4).** Les boutons de l'Accueil (en-tête, deux liens, bandeau final), de Tarifs (cartes, FAQ) et de Références (FAQ, bandeau final) viennent du back-office (T bouton : libellé, adresse, style, icône), avec `src/lib/boutons.ts` et les composants `src/components/ui/bouton-site.tsx` et `src/components/sections/cta-band.tsx`. La **taille** et la **position** de chaque bouton restent dans le code ; sans réponse de l'API (ou si le bloc de la page est absent), la page garde ses boutons du code, **identiques** à ceux d'avant. Détails et mode d'emploi : `05_documentation/ETAPE_10_GUIDE.md`, section 10.4.4.
+
+> **Images des blocs (étape 10.4.3).** La photo de chaque bloc (l'ordinateur et le ballon de l'en-tête de l'Accueil, le carnet, le but, le maillot, l'ordinateur de Fonctionnalités, la cérémonie et le tableau tactique de Références, le clavier de Tarifs, le terrain d'Essai gratuit) est choisie dans le back-office (T média de bloc → T média : fichier, dimensions, texte alternatif en 4 langues), avec `src/lib/images-blocs.ts` et le composant `Photo` (propriété `image`). Les **fichiers** restent dans `public/images/` : le back-office choisit, il n'envoie rien. Sans réponse de l'API, ou si le lien est supprimé, la page garde l'image du code (`src/lib/images.ts`), **identique** à celle d'avant. Les 3 photos des publics de Fonctionnalités suivent toujours le nom du public (`src/lib/photos-publics.ts`). Détails et mode d'emploi : `05_documentation/ETAPE_10_GUIDE.md`, section 10.4.3.
 
 ### Ajouter ou modifier une question de la FAQ
 Deux FAQ : Références (`references.faq`) et Tarifs (`pricing.faq`). Chaque question est `{ q: "…", a: "…" }`.
@@ -156,6 +159,8 @@ L'adresse qui **reçoit** les formulaires : par défaut `CONTACT.email`, ou la v
 3. Ajouter le texte alternatif (`alt`) dans les 4 fichiers de textes, dans le bloc `alt`.
 4. L'utiliser avec le composant `Photo` (voir un exemple dans `fonctionnalites/page.tsx`).
 5. Noter la légende et l'origine (site, lien, licence) dans `docs/registre-images.txt`.
+
+**Depuis l'étape 10.4.3**, pour qu'un bloc affiche une autre image **sans toucher au code** : ranger le fichier dans `public/images/` (les points 1 à 3 ci-dessus restent utiles pour le **secours** du code), puis dans le back-office créer l'image dans T média (nom, fichier `/images/…`, largeur et hauteur réelles, texte alternatif relié à un texte) et la choisir dans la ligne de T média de bloc du bloc. Vérifier d'abord que `http://localhost:3001/images/mon-image.webp` s'ouvre : le site ne peut pas contrôler que le fichier existe.
 
 ### Changer le logo
 `src/components/logo.tsx` (celui qu'on voit sur le site) **et** les fichiers de `public/logo/` (favicon, usages externes). Le logo existe en deux endroits : les modifier ensemble.
