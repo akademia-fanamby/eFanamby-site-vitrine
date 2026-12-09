@@ -81,6 +81,7 @@ site/
 │  │  ├─ site.ts                ← adresses des pages, contacts, destinataire
 │  │  ├─ images.ts              ← liste des images + dimensions
 │  │  ├─ mail.ts, validation.ts ← envoi (équipe + confirmation) et contrôle des formulaires
+│  │  ├─ offres.ts              ← cartes des offres + tableau comparatif de Tarifs (lus dans le back-office ; secours : fichiers de langue)
 │  │  └─ page.ts, paths.ts      ← aides pour les pages
 │  └─ proxy.ts                  ← redirection vers la bonne langue (adresse sans langue → /fr, /en…)
 ├─ tests/                       ← tests unitaires (rapides)
@@ -99,6 +100,8 @@ Règle simple : **le texte est dans `src/i18n/messages/`, l'apparence est dans l
 2. Si c'est un **prix, un chiffre ou un sigle**, le changer **à l'identique dans les 4 fichiers** (`fr`, `en`, `mg`, `es`) : un test vérifie que les nombres sont les mêmes partout.
 3. Si tu **ajoutes ou retires** une ligne (une clé, un élément d'une liste), refaire la même chose dans les 3 autres langues, sinon `npm run verify` échoue (et c'est voulu : ça évite une page à moitié traduite).
 4. `npm run verify`.
+
+> **Page Tarifs, quand le site est branché au back-office (étape 10.5.3).** Le **prix**, les **cartes des offres** (nom, unité, type, liste de fonctionnalités) et le **tableau comparatif** viennent alors du back-office (T offre, T offre fonctionnalité, T tableau ligne, T tableau cellule). Les `pricing.plans` et `pricing.rows` des fichiers de langue ne servent plus que de **secours** (API éteinte, `EFANAMBY_API_URL` vide, bloc de la page en brouillon). Pour changer un prix « en vrai » : le back-office. Pour que le secours reste à jour, le changer aussi dans les 4 fichiers. Détail : `05_documentation/ETAPE_10_GUIDE.md`, section 10.5.3.
 
 ### Ajouter ou modifier une question de la FAQ
 Deux FAQ : Références (`references.faq`) et Tarifs (`pricing.faq`). Chaque question est `{ q: "…", a: "…" }`.

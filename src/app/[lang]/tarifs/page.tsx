@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Faq } from "@/components/ui/faq";
 import { Photo } from "@/components/ui/photo";
 import { getFaq } from "@/lib/faq";
+import { celluleDuCode, getOffres, getTableau, type CelluleLue, type LigneLue, type PlanLu } from "@/lib/offres";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
@@ -20,6 +21,14 @@ export default async function PricingPage({ params }: PageProps) {
   // Étape 10.4.2.1 : la liste des questions (et le titre du bloc) vient du back-office ; sans réponse de l'API, celle des fichiers de langue.
   const faq = await getFaq(lang, "pricing");
   const faqItems = faq ? faq.items.map((f) => ({ q: f.q, a: f.a })) : p.faq;
+  // Étape 10.5.3 : les cartes des offres et le tableau comparatif viennent du back-office (T offre, T tableau ligne…), chacun avec son bloc ; sans réponse
+  // utilisable de l'API, la page garde ses offres et son tableau du code (fichiers de langue), comme avant.
+  const [offres, tableau] = await Promise.all([getOffres(lang), getTableau(lang)]);
+  const plans: PlanLu[] = offres ? offres.plans : p.plans.map((plan) => ({ cle: null, tag: plan.tag, price: plan.price, unit: plan.unit, offer: plan.offer, features: [...plan.features] }));
+  const featuresLabel = offres?.etiquette ?? p.featuresLabel;
+  const tableTitle = tableau?.titre ?? p.tableTitle;
+  const heads: string[] = tableau ? tableau.tetes : [...p.tableHeads];
+  const rows: LigneLue[] = tableau ? tableau.lignes : p.rows.map((row) => ({ label: row.label, cells: row.cells.map(celluleDuCode) }));
 
   return (
     <>
@@ -34,9 +43,9 @@ export default async function PricingPage({ params }: PageProps) {
           {/* Les quatre cartes sont identiques (même largeur, même hauteur, même gabarit). Contour violet, pastille et prix violets, bouton plus clair :
               c'est l'état « survol / appui / focus clavier » de la maquette, appliqué à la carte touchée, pas une carte mise en avant. */}
           <ul className="mt-[80px] grid list-none grid-cols-4 gap-x-[17px] p-0 max-xl:auto-rows-fr max-xl:grid-cols-2 max-xl:gap-5 max-md:mt-7 max-md:grid-cols-1">
-            {p.plans.map((plan, i) => (
+            {plans.map((plan, i) => (
               <li
-                key={plan.tag}
+                key={plan.cle ?? plan.tag}
                 data-reveal
                 data-reveal-delay={i}
                 className="group flex flex-col rounded-[16px] border-2 border-transparent bg-mint px-[18px] pb-7 pt-[19px] shadow-[0_4px_12px_rgb(6_6_45/0.14)] transition-colors duration-150 hover:border-violet focus-within:border-violet active:border-violet xl:min-h-[592px]"
@@ -52,18 +61,22 @@ export default async function PricingPage({ params }: PageProps) {
                 <Button href={trialHref} variant="violet" full className="mt-[22px] group-hover:bg-[#6a4dff] group-focus-within:bg-[#6a4dff] group-active:bg-[#6a4dff]">
                   {t.common.trial}
                 </Button>
-                <h2 className="m-0 mt-[56px] text-[18px] font-semibold leading-[22px]">{p.featuresLabel}</h2>
-                <ul className="m-0 mt-3.5 flex list-none flex-col gap-2.5 p-0 text-[10px] leading-4 max-xl:text-[13px] max-xl:leading-5">
-                  {plan.features.map((f) => (
-                    <li key={f} className="flex gap-[9px]">
-                      {/* Boîte de la hauteur d'une ligne de texte : l'icône est centrée sur la 1re ligne quelle que soit la taille du texte. */}
-                      <span aria-hidden="true" className="-ml-0.5 flex h-4 shrink-0 items-center max-xl:h-5">
-                        <SparkleFill size={20} className="text-violet" />
-                      </span>
-                      <span>{f}</span>
-                    </li>
-                  ))}
-                </ul>
+                {plan.features.length > 0 && (
+                  <>
+                    <h2 className="m-0 mt-[56px] text-[18px] font-semibold leading-[22px]">{featuresLabel}</h2>
+                    <ul className="m-0 mt-3.5 flex list-none flex-col gap-2.5 p-0 text-[10px] leading-4 max-xl:text-[13px] max-xl:leading-5">
+                      {plan.features.map((f, k) => (
+                        <li key={k} className="flex gap-[9px]">
+                          {/* Boîte de la hauteur d'une ligne de texte : l'icône est centrée sur la 1re ligne quelle que soit la taille du texte. */}
+                          <span aria-hidden="true" className="-ml-0.5 flex h-4 shrink-0 items-center max-xl:h-5">
+                            <SparkleFill size={20} className="text-violet" />
+                          </span>
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -74,7 +87,7 @@ export default async function PricingPage({ params }: PageProps) {
       <section aria-labelledby="table-title" className="pt-[80px] max-md:pt-14">
         <div className="wrap">
           <h2 id="table-title" className="t-h2 m-0 text-center">
-            {p.tableTitle}
+            {tableTitle}
           </h2>
           <div
             data-reveal
@@ -87,8 +100,8 @@ export default async function PricingPage({ params }: PageProps) {
               <caption className="sr-only">{p.tableCaption}</caption>
               <colgroup>
                 <col className="w-[288px] max-md:w-[150px]" />
-                {p.tableHeads.map((h) => (
-                  <col key={h} />
+                {heads.map((h, i) => (
+                  <col key={i} />
                 ))}
               </colgroup>
               <thead>
@@ -96,16 +109,16 @@ export default async function PricingPage({ params }: PageProps) {
                   <th scope="col" className="px-5">
                     <span className="sr-only">{p.tableCorner}</span>
                   </th>
-                  {p.tableHeads.map((h) => (
-                    <th key={h} scope="col" className="border-l border-navy/25 px-5 text-[18px] font-semibold">
+                  {heads.map((h, i) => (
+                    <th key={i} scope="col" className="border-l border-navy/25 px-5 text-[18px] font-semibold">
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {p.rows.map((row) => (
-                  <tr key={row.label} className="h-[81px] border-t border-navy/25">
+                {rows.map((row, r) => (
+                  <tr key={r} className="h-[81px] border-t border-navy/25">
                     <th scope="row" className="sticky left-0 z-10 bg-mint px-5 py-[14.5px] text-[16px] font-medium leading-[17px] max-md:px-3 max-md:text-[14px]">
                       {row.label.split(/(?<=\.)\s/).map((line, i) => (
                         <span key={i} className="block">
@@ -115,7 +128,7 @@ export default async function PricingPage({ params }: PageProps) {
                     </th>
                     {row.cells.map((cell, i) => (
                       <td key={i} className="border-l border-navy/25 px-5 py-[14.5px] align-middle text-[14px] leading-[17px]">
-                        <Cell value={cell} yes={p.yes} no={p.no} empty={p.empty} />
+                        <Cell cell={cell} yes={p.yes} no={p.no} empty={p.empty} />
                       </td>
                     ))}
                   </tr>
@@ -165,8 +178,8 @@ export default async function PricingPage({ params }: PageProps) {
   );
 }
 
-function Cell({ value, yes, no, empty }: { value: string; yes: string; no: string; empty: string }) {
-  if (value === "yes") {
+function Cell({ cell, yes, no, empty }: { cell: CelluleLue; yes: string; no: string; empty: string }) {
+  if (cell.type === "oui") {
     return (
       <>
         <Check size={29} className="-ml-1" />
@@ -174,7 +187,7 @@ function Cell({ value, yes, no, empty }: { value: string; yes: string; no: strin
       </>
     );
   }
-  if (value === "no") {
+  if (cell.type === "non") {
     return (
       <>
         <MinusIcon size={35} className="-ml-[5px]" />
@@ -182,7 +195,7 @@ function Cell({ value, yes, no, empty }: { value: string; yes: string; no: strin
       </>
     );
   }
-  if (value === "empty") {
+  if (cell.type === "vide") {
     return (
       <>
         <MinusIcon size={35} className="-ml-[5px]" />
@@ -190,14 +203,14 @@ function Cell({ value, yes, no, empty }: { value: string; yes: string; no: strin
       </>
     );
   }
-  if (value.startsWith("yes:")) {
+  if (cell.type === "oui_texte") {
     return (
       <span className="flex items-center gap-3">
         <Check size={29} className="-ml-1 shrink-0" />
         <span className="sr-only">{yes} :</span>
-        {value.slice(4)}
+        {cell.texte}
       </span>
     );
   }
-  return <>{value}</>;
+  return <>{cell.texte}</>;
 }
