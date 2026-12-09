@@ -82,6 +82,7 @@ site/
 │  │  ├─ images.ts              ← liste des images + dimensions
 │  │  ├─ mail.ts, validation.ts ← envoi (équipe + confirmation) et contrôle des formulaires
 │  │  ├─ offres.ts              ← cartes des offres + tableau comparatif de Tarifs (lus dans le back-office ; secours : fichiers de langue)
+│  │  ├─ boutons.ts             ← boutons et liens d'appel à l'action des pages (T bouton : libellé, adresse, style, icône ; secours : boutons du code)
 │  │  └─ page.ts, paths.ts      ← aides pour les pages
 │  └─ proxy.ts                  ← redirection vers la bonne langue (adresse sans langue → /fr, /en…)
 ├─ tests/                       ← tests unitaires (rapides)
