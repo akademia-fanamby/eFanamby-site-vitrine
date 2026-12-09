@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, Check, MinusIcon, SparkleFill } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { Check, MinusIcon, SparkleFill } from "@/components/icons";
+import { BoutonSite, GroupeBoutons } from "@/components/ui/bouton-site";
 import { Faq } from "@/components/ui/faq";
 import { Photo } from "@/components/ui/photo";
+import { getBloc } from "@/lib/blocs";
+import { boutonDuCode, getBoutons } from "@/lib/boutons";
 import { getFaq } from "@/lib/faq";
 import { appliquerPrix, celluleDuCode, getOffres, getTableau, prixParCle, type CelluleLue, type LigneLue, type PlanLu } from "@/lib/offres";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
@@ -28,6 +29,20 @@ export default async function PricingPage({ params }: PageProps) {
   const faqItems = (faq ? faq.items : p.faq).map((f) => ({ q: appliquerPrix(f.q, prix), a: f.a === null ? null : appliquerPrix(f.a, prix) }));
   const plans: PlanLu[] = offres ? offres.plans : p.plans.map((plan) => ({ cle: null, tag: plan.tag, price: plan.price, unit: plan.unit, offer: plan.offer, features: [...plan.features] }));
   const featuresLabel = offres?.etiquette ?? p.featuresLabel;
+  // Étape 10.4.4 : le bouton des cartes (le même sur les quatre) et les boutons de la FAQ (un lien sous les questions, un bouton sur la photo)
+  // viennent du back-office, chacun avec son bloc ; sans réponse de l'API, ceux du code (les mêmes qu'avant).
+  const [blocOffres, blocFaq] = await Promise.all([getBloc(lang, "pricing", "offres"), getBloc(lang, "pricing", "faq")]);
+  const [boutonsCartes, boutonsFaq] = await Promise.all([
+    getBoutons(lang, blocOffres, [boutonDuCode("carte", t.common.trial, trialHref, "violet")]),
+    getBoutons(lang, blocFaq, [
+      boutonDuCode("faq-0", t.common.seeFullFaq, `${path(lang, "references")}#faq`, "lien", "arrow-right"),
+      boutonDuCode("faq-1", t.common.requestDemo, `${trialHref}?formule=demo`, "menthe"),
+    ]),
+  ]);
+  const boutonCarte = boutonsCartes[0] ?? null;
+  // Sous les questions : les liens de texte ; sur la photo : les boutons (les autres styles).
+  const liensFaq = boutonsFaq.filter((b) => b.style === "lien");
+  const boutonsPhoto = boutonsFaq.filter((b) => b.style !== "lien");
   const tableTitle = tableau?.titre ?? p.tableTitle;
   const heads: string[] = tableau ? tableau.tetes : [...p.tableHeads];
   const rows: LigneLue[] = tableau ? tableau.lignes : p.rows.map((row) => ({ label: row.label, cells: row.cells.map(celluleDuCode) }));
@@ -60,9 +75,14 @@ export default async function PricingPage({ params }: PageProps) {
                   <span className="text-[16px]">{plan.unit}</span>
                 </p>
                 <p className="m-0 mt-[6.5px] text-[14px] leading-5">{plan.offer}</p>
-                <Button href={trialHref} variant="violet" full className="mt-[22px] group-hover:bg-[#6a4dff] group-focus-within:bg-[#6a4dff] group-active:bg-[#6a4dff]">
-                  {t.common.trial}
-                </Button>
+                {boutonCarte && (
+                  <BoutonSite
+                    bouton={boutonCarte}
+                    full
+                    className={boutonCarte.style === "violet" ? "mt-[22px] group-hover:bg-[#6a4dff] group-focus-within:bg-[#6a4dff] group-active:bg-[#6a4dff]" : "mt-[22px]"}
+                    lienClassName="t-link mt-[22px] flex items-center justify-center gap-2 text-violet hover:underline"
+                  />
+                )}
                 {plan.features.length > 0 && (
                   <>
                     <h2 className="m-0 mt-[56px] text-[18px] font-semibold leading-[22px]">{featuresLabel}</h2>
@@ -154,24 +174,21 @@ export default async function PricingPage({ params }: PageProps) {
                   <Faq items={faqItems} name="faq-tarifs" variant="card" />
                 </div>
               </div>
-              <Link
-                href={`${path(lang, "references")}#faq`}
-                className="on-dark inline-flex w-fit items-center gap-2 text-[13.5px] font-semibold text-mint underline underline-offset-4 max-md:-my-2.5 max-md:py-2.5"
-              >
-                {t.common.seeFullFaq}
-                <ArrowRight size={20} />
-              </Link>
+              <GroupeBoutons
+                boutons={liensFaq}
+                lienClassName="on-dark inline-flex w-fit items-center gap-2 text-[13.5px] font-semibold text-mint underline underline-offset-4 max-md:-my-2.5 max-md:py-2.5"
+                iconeLienTaille={20}
+                groupe={{ conteneur: "flex flex-wrap items-center gap-x-6 gap-y-2" }}
+              />
             </div>
             <div className="relative h-[576px] overflow-hidden rounded-[16px] max-xl:h-[360px]">
               <Photo name="keyboard" alt={t.alt.keyboard} className="size-full object-cover" sizes="(max-width: 1024px) 90vw, 491px" />
               <div aria-hidden="true" className="absolute inset-0 bg-navy/50" />
-              <Button
-                href={`${trialHref}?formule=demo`}
-                variant="mint"
+              <GroupeBoutons
+                boutons={boutonsPhoto}
                 className="absolute bottom-7 right-7 max-md:bottom-5 max-md:right-5"
-              >
-                {t.common.requestDemo}
-              </Button>
+                groupe={{ conteneur: "absolute bottom-7 right-7 flex flex-wrap items-center justify-end gap-3 max-md:bottom-5 max-md:right-5" }}
+              />
             </div>
           </div>
         </div>

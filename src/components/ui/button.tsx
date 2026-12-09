@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { ArrowUpRight, ArrowUpRightBold, Play } from "../icons";
+import { ArrowRight, ArrowUpRight, ArrowUpRightBold, Play } from "../icons";
 
 type Variant = "green" | "outline-light" | "violet" | "violet-soft" | "violet-grad" | "mint";
 type Size = "sm" | "md" | "lg" | "nav";
-type Icon = "arrow-box" | "arrow" | "play" | null;
+type Icon = "arrow-box" | "arrow" | "arrow-right" | "play" | null;
 
 const VARIANT: Record<Variant, string> = {
   green: "bg-green text-navy hover:bg-[#4fe8ad] active:bg-[#25c485]",
@@ -58,6 +58,7 @@ export function Button(props: LinkProps | ButtonProps) {
         </span>
       )}
       {icon === "arrow" && <ArrowUpRight size={16} />}
+      {icon === "arrow-right" && <ArrowRight size={16} />}
       {icon === "play" && <Play size={16} />}
     </>
   );

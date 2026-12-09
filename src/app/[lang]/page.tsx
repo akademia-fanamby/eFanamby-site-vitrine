@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { CtaBand } from "@/components/sections/cta-band";
-import { ArrowDownRight, ArrowRight, ArrowUpRight } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { ArrowDownRight, ArrowUpRight } from "@/components/icons";
+import { BoutonSite, GroupeBoutons } from "@/components/ui/bouton-site";
 import { CountUp } from "@/components/ui/count-up";
 import { Photo } from "@/components/ui/photo";
 import { cn } from "@/lib/cn";
+import { getBloc } from "@/lib/blocs";
+import { boutonDuCode, getBoutons } from "@/lib/boutons";
 import { getCartes } from "@/lib/cartes";
 import { getChiffres } from "@/lib/chiffres";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
-import Link from "next/link";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { t } = await loadPage(params, "home");
@@ -37,6 +38,24 @@ export default async function HomePage({ params }: PageProps) {
   const problems: readonly string[] = problemes ? problemes.items.slice(0, PROBLEM_SLOTS.length).map((c) => c.titre) : h.problems;
   const analyticsItems: readonly { title: string; text: string | null }[] = analytique ? analytique.items.map((c) => ({ title: c.titre, text: c.texte })) : h.analyticsItems;
 
+  // Étape 10.4.4 : les boutons de la page (l'en-tête, les deux liens « Voir toutes les fonctionnalités » et « Voir nos références », le bandeau
+  // final) viennent du back-office, chacun avec le bloc de la page auquel il appartient ; sans réponse de l'API, ceux du code (les mêmes qu'avant).
+  const [blocHero, blocDetail, blocChiffres, blocCta] = await Promise.all([
+    getBloc(lang, "home", "hero"),
+    getBloc(lang, "home", "cartes", "ligne_detail"),
+    getBloc(lang, "home", "chiffres"),
+    getBloc(lang, "home", "appel_action"),
+  ]);
+  const [boutonsHero, boutonsDetail, boutonsChiffres, boutonsCta] = await Promise.all([
+    getBoutons(lang, blocHero, [
+      boutonDuCode("hero-0", t.common.trial, trialHref, "plein", "arrow-box"),
+      boutonDuCode("hero-1", t.common.demo, `${trialHref}?formule=demo`, "contour", "play"),
+    ]),
+    getBoutons(lang, blocDetail, [boutonDuCode("detail", t.common.seeFeatures, path(lang, "features"), "lien", "arrow-right")]),
+    getBoutons(lang, blocChiffres, [boutonDuCode("chiffres", t.common.seeReferences, path(lang, "references"), "lien", "arrow-right")]),
+    getBoutons(lang, blocCta, [boutonDuCode("cta", t.common.trial, trialHref, "plein", "arrow-box")]),
+  ]);
+
   return (
     <>
       {/* HERO */}
@@ -51,14 +70,19 @@ export default async function HomePage({ params }: PageProps) {
               {h.heroTitle[1]}
             </h1>
             <p className="t-body-lg mt-8 max-w-[560px] font-normal text-mint/85 max-md:mt-4">{h.heroText}</p>
-            <div className="mt-[26px] flex flex-wrap gap-3 max-md:mt-5 max-md:flex-col">
-              <Button href={trialHref} icon="arrow-box" size="lg" className="min-w-[224px] max-md:h-[60px] max-md:w-full max-md:min-w-0 max-md:[--cut:14px] max-md:[--r:10px]">
-                {t.common.trial}
-              </Button>
-              <Button href={`${trialHref}?formule=demo`} variant="outline-light" icon="play" size="lg" className="min-w-[224px] max-md:h-[60px] max-md:w-full max-md:min-w-0 max-md:[--cut:14px] max-md:[--r:10px]">
-                {t.common.demo}
-              </Button>
-            </div>
+            {boutonsHero.length > 0 && (
+              <div className="mt-[26px] flex flex-wrap gap-3 max-md:mt-5 max-md:flex-col">
+                {boutonsHero.map((b) => (
+                  <BoutonSite
+                    key={b.cle}
+                    bouton={b}
+                    size="lg"
+                    className="min-w-[224px] max-md:h-[60px] max-md:w-full max-md:min-w-0 max-md:[--cut:14px] max-md:[--r:10px]"
+                    lienClassName="t-link inline-flex items-center gap-2 text-mint hover:underline"
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
         <div className="pointer-events-none absolute bottom-[-5px] right-0 h-[620px] w-[575px] max-xl:bottom-10 max-xl:h-[480px] max-xl:w-[440px] max-lg:relative max-lg:bottom-auto max-lg:right-auto max-lg:top-auto max-lg:ml-auto max-lg:mt-2 max-lg:h-auto max-lg:w-[min(108%,700px)] max-lg:max-w-none max-lg:translate-x-[4%]">
@@ -144,10 +168,13 @@ export default async function HomePage({ params }: PageProps) {
                 </li>
               ))}
             </ul>
-            <Link href={path(lang, "features")} className="t-link mt-auto flex items-center gap-3 pt-8 text-green hover:underline">
-              {t.common.seeFeatures}
-              <ArrowRight size={22} />
-            </Link>
+            <GroupeBoutons
+              boutons={boutonsDetail}
+              className="mt-8 self-start"
+              lienClassName="t-link mt-auto flex items-center gap-3 pt-8 text-green hover:underline"
+              iconeLienTaille={22}
+              groupe={{ conteneur: "mt-auto flex flex-wrap items-center gap-x-6 gap-y-3 pt-8", lienEnfant: "t-link flex items-center gap-3 text-green hover:underline" }}
+            />
           </div>
           <div data-reveal data-reveal-delay="1" className="overflow-hidden rounded-[30px] max-lg:max-h-[420px]">
             <div className="relative size-full"><Photo name="goal" alt={t.alt.goal} className="h-full w-full object-cover" sizes="(max-width: 1024px) 90vw, 508px" /><div aria-hidden="true" className="absolute inset-0 bg-navy/45" /></div>
@@ -161,10 +188,12 @@ export default async function HomePage({ params }: PageProps) {
           <div className="grid grid-cols-[328px_1fr] items-stretch gap-6 max-lg:grid-cols-1">
             <div className="flex flex-col justify-between max-lg:gap-4">
               <h2 className="t-h2 m-0 text-[30px] max-md:text-[26px]">{chiffres?.titre ?? h.trustTitle}</h2>
-              <Link href={path(lang, "references")} className="t-link flex translate-y-2 items-center gap-2 self-start text-navy hover:underline max-lg:translate-y-0 max-md:-my-2.5 max-md:py-2.5">
-                {t.common.seeReferences}
-                <ArrowRight size={16} />
-              </Link>
+              <GroupeBoutons
+                boutons={boutonsChiffres}
+                className="self-start"
+                lienClassName="t-link flex translate-y-2 items-center gap-2 self-start text-navy hover:underline max-lg:translate-y-0 max-md:-my-2.5 max-md:py-2.5"
+                groupe={{ conteneur: "flex flex-wrap items-center gap-x-6 gap-y-2 self-start", lienEnfant: "t-link flex items-center gap-2 text-navy hover:underline" }}
+              />
             </div>
             <ul className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
               {stats.map((s, i) => (
@@ -186,7 +215,7 @@ export default async function HomePage({ params }: PageProps) {
       </section>
 
       <div className="pb-[55px] pt-[72px] max-md:pt-14">
-        <CtaBand title={h.ctaTitle} button={t.common.trial} href={trialHref} />
+        <CtaBand title={blocCta?.titre ?? h.ctaTitle} boutons={boutonsCta} />
       </div>
     </>
   );

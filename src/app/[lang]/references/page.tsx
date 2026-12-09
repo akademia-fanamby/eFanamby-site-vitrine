@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { ArrowsLeftRightFill, PersonRunFill, SoccerBallFill, TrophyFill } from "@/components/icons";
 import { CtaBand } from "@/components/sections/cta-band";
-import { Button } from "@/components/ui/button";
+import { GroupeBoutons } from "@/components/ui/bouton-site";
 import { CountUp } from "@/components/ui/count-up";
 import { Faq } from "@/components/ui/faq";
 import { Photo } from "@/components/ui/photo";
 import { PREVIEW } from "@/i18n/config";
 import { cn } from "@/lib/cn";
+import { getBloc } from "@/lib/blocs";
+import { boutonDuCode, getBoutons } from "@/lib/boutons";
 import { getCas } from "@/lib/cas";
 import { getChiffres, lignesTitre } from "@/lib/chiffres";
 import { getFaq } from "@/lib/faq";
@@ -52,6 +54,13 @@ export default async function ReferencesPage({ params }: PageProps) {
   ).map((c, i) => ({ key: c.key, title: c.title, text: c.text, ...ICONES_CAS[choisirIconeCas(c.icone, i)], sombre: choisirFondCas(c.style, i) === "sombre" }));
   const casTitle = casLus?.titre ?? r.casesTitle;
   const casAccent = casLus?.titre ? (casLus.accent ?? "") : r.casesAccent;
+  // Étape 10.4.4 : le bouton « Nous contacter » (bloc de la FAQ) et le bandeau final (bloc « appel_action ») viennent du back-office ; sans réponse de
+  // l'API, ceux du code (les mêmes qu'avant).
+  const [blocFaq, blocCta] = await Promise.all([getBloc(lang, "references", "faq"), getBloc(lang, "references", "appel_action")]);
+  const [boutonsFaq, boutonsCta] = await Promise.all([
+    getBoutons(lang, blocFaq, [boutonDuCode("faq", t.common.contactUs, path(lang, "contact"), "violet_degrade")]),
+    getBoutons(lang, blocCta, [boutonDuCode("cta", t.common.trial, path(lang, "trial"), "plein", "arrow-box")]),
+  ]);
 
   return (
     <>
@@ -122,9 +131,13 @@ export default async function ReferencesPage({ params }: PageProps) {
             </h2>
             <div className="max-w-[360px] max-lg:max-w-none">
               <p className="m-0 text-[14px] leading-[20px]">{faqLue?.intro ?? r.faqIntro}</p>
-              <Button href={path(lang, "contact")} variant="violet-grad" size="sm" className="mt-4">
-                {t.common.contactUs}
-              </Button>
+              <GroupeBoutons
+                boutons={boutonsFaq}
+                size="sm"
+                className="mt-4"
+                lienClassName="t-link mt-4 inline-flex items-center gap-2 text-violet hover:underline"
+                groupe={{ conteneur: "mt-4 flex flex-wrap items-center gap-3", lienEnfant: "t-link inline-flex items-center gap-2 text-violet hover:underline" }}
+              />
             </div>
           </div>
           <div className="max-w-[520px] max-lg:max-w-none"><Faq items={faq} name="faq-references" /></div>
@@ -132,7 +145,7 @@ export default async function ReferencesPage({ params }: PageProps) {
       </section>
 
       <div className="pb-[70px]">
-        <CtaBand title={r.ctaTitle} button={t.common.trial} href={path(lang, "trial")} tall />
+        <CtaBand title={blocCta?.titre ?? r.ctaTitle} boutons={boutonsCta} tall />
       </div>
     </>
   );
