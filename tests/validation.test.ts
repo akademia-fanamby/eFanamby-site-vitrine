@@ -15,6 +15,13 @@ describe("parseForm", () => {
     expect(v).toEqual({ kind: "trial", name: "Rado", structure: "", email: "a@b.mg", message: "", consent: true });
   });
 
+  it("ramène le nom et la structure sur une seule ligne, mais garde les retours à la ligne du message", () => {
+    const v = parseForm(form({ name: "Rado\r\nBcc: pirate@exemple.mg", structure: "FC\nTest", message: "Ligne 1\nLigne 2" }));
+    expect(v.name).toBe("Rado Bcc: pirate@exemple.mg");
+    expect(v.structure).toBe("FC Test");
+    expect(v.message).toBe("Ligne 1\nLigne 2");
+  });
+
   it("retombe sur « contact » si le type est inconnu ou absent", () => {
     expect(parseForm(form({ kind: "admin" })).kind).toBe("contact");
     expect(parseForm(new FormData()).kind).toBe("contact");

@@ -36,12 +36,17 @@ function text(data: FormData, key: string): string {
   return typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim() : "";
 }
 
+/** Un champ d'une seule ligne (nom, structure) : les sauts de ligne deviennent une espace (ils n'ont rien à faire dans un en-tête d'e-mail ni dans la base). */
+function oneLine(value: string): string {
+  return value.replace(/\s*[\r\n]+\s*/g, " ").trim();
+}
+
 export function parseForm(data: FormData): FormValues {
   const kind = text(data, "kind");
   return {
     kind: (FORM_KINDS as readonly string[]).includes(kind) ? (kind as FormKind) : "contact",
-    name: text(data, "name"),
-    structure: text(data, "structure"),
+    name: oneLine(text(data, "name")),
+    structure: oneLine(text(data, "structure")),
     email: text(data, "email"),
     message: text(data, "message"),
     consent: data.get("consent") === "on" || data.get("consent") === "true",

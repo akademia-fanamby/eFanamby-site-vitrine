@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { deposerDemande } from "@/lib/demande";
 import { sendConfirmationMail, sendFormMail } from "@/lib/mail";
 import { FORM_RECIPIENT } from "@/lib/site";
 import { CONFIRMED_KINDS, HONEYPOT_FIELD, parseForm, validate, type FieldErrors, type FormValues } from "@/lib/validation";
@@ -85,13 +86,25 @@ export async function sendForm(_previous: FormState, formData: FormData): Promis
 
   const locale = String(formData.get("locale") ?? "fr").slice(0, 5);
   const page = String(formData.get("page") ?? "").slice(0, 200);
-  const result = await sendFormMail(values, { locale, page });
-  if (!result.ok) return { status: "error", code: "failed", values };
+  // Deux copies de la demande, lancées EN MÊME TEMPS (la personne n'attend que la plus lente) : l'e-mail à l'équipe, et l'enregistrement
+  // dans le back-office (page « Demandes », étape 10.6). Elles sont indépendantes : la demande est réussie si AU MOINS UNE a réussi.
+  const [result, depot] = await Promise.all([sendFormMail(values, { locale, page }), deposerDemande(values, { locale, page })]);
   const dryRun = process.env.MAIL_DRY_RUN === "1";
-  // Le journal dit où part le message de l'équipe (MAIL_TO ou, à défaut, l'adresse de CONTACT) : c'est la première chose à regarder si « rien n'arrive ».
-  console.info(dryRun ? `[form] ${values.kind} : MODE TEST (MAIL_DRY_RUN=1), rien n'a été envoyé.` : `[form] ${values.kind} : e-mail envoyé à l'équipe, destinataire ${FORM_RECIPIENT}.`);
+  if (depot.status === "ok") {
+    console.info(`[form] ${values.kind} : demande enregistrée dans le back-office (page Demandes).`);
+  } else if (depot.status === "failed") {
+    // Jamais de nom, d'e-mail ni de message dans cette ligne : seulement le motif.
+    console.error(`[form] ${values.kind} : demande NON enregistrée dans le back-office (${depot.detail}).${result.ok ? " L'e-mail à l'équipe, lui, est parti." : ""}`);
+  }
+  if (!result.ok && depot.status !== "ok") return { status: "error", code: "failed", values };
+  if (!result.ok) {
+    console.warn(`[form] ${values.kind} : l'e-mail à l'équipe n'est PAS parti (${result.reason}), mais la demande est bien dans le back-office : l'équipe la verra dans la page Demandes.`);
+  } else {
+    // Le journal dit où part le message de l'équipe (MAIL_TO ou, à défaut, l'adresse de CONTACT) : c'est la première chose à regarder si « rien n'arrive ».
+    console.info(dryRun ? `[form] ${values.kind} : MODE TEST (MAIL_DRY_RUN=1), rien n'a été envoyé.` : `[form] ${values.kind} : e-mail envoyé à l'équipe, destinataire ${FORM_RECIPIENT}.`);
+  }
 
-  // La demande est partie : la confirmation à la personne est un plus. Si elle échoue, la demande reste réussie.
+  // La demande est enregistrée (par e-mail, par la base, ou les deux) : la confirmation à la personne est un plus. Si elle échoue, la demande reste réussie.
   if (!CONFIRMED_KINDS.includes(values.kind)) {
     console.info(`[form] ${values.kind} : pas de confirmation prévue pour ce formulaire (voir CONFIRMED_KINDS).`);
   } else if (!mayConfirm(values.email)) {

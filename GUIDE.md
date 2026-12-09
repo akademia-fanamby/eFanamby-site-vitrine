@@ -247,7 +247,7 @@ Les tests automatiques tournent dans Chromium (Chrome). Ils ne remplacent pas : 
 
 ## 6. Les formulaires
 
-**Comment ça marche.** Les deux formulaires (Contact, et Essai gratuit qui propose aussi une démo) envoient un e-mail à l'équipe (pas de base de données). L'objet est `[e-Fanamby] <type> – <nom>`. L'adresse de la personne est en « répondre à » : on répond directement depuis Gmail.
+**Comment ça marche.** Les deux formulaires (Contact, et Essai gratuit qui propose aussi une démo) envoient un e-mail à l'équipe **et**, depuis l'étape 10.6.2, déposent la demande dans le back-office (page « Demandes ») quand `EFANAMBY_API_URL` et `EFANAMBY_API_KEY` sont renseignées ; les deux se font en même temps, et la demande est réussie si **au moins l'un des deux** a réussi (l'échec de l'autre est écrit dans le terminal, ligne `[form]`, sans nom ni adresse). L'objet de l'e-mail est `[e-Fanamby] <type> – <nom>`. L'adresse de la personne est en « répondre à » : on répond directement depuis Gmail.
 Protections : case de consentement obligatoire, champ-piège invisible, délai minimal de 2 secondes, 5 envois maximum par 10 minutes et par adresse IP.
 ⚠ Une soumission en moins de 2 secondes (ou avec le champ-piège rempli) affiche « merci » **sans rien envoyer**. Pour un essai manuel, remplir normalement.
 

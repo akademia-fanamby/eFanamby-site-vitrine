@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sendFormMail = vi.fn();
 const sendConfirmationMail = vi.fn();
+const deposerDemande = vi.fn();
 const headerStore = new Map<string, string>();
 
 vi.mock("@/lib/mail", () => ({
   sendFormMail: (...a: unknown[]) => sendFormMail(...a),
   sendConfirmationMail: (...a: unknown[]) => sendConfirmationMail(...a),
 }));
+vi.mock("@/lib/demande", () => ({ deposerDemande: (...a: unknown[]) => deposerDemande(...a) }));
 vi.mock("next/headers", () => ({ headers: async () => ({ get: (k: string) => headerStore.get(k.toLowerCase()) ?? null }) }));
 
 type SendForm = typeof import("@/app/actions/send-form").sendForm;
@@ -26,6 +28,8 @@ beforeEach(async () => {
   vi.resetModules();
   sendFormMail.mockReset().mockResolvedValue({ ok: true });
   sendConfirmationMail.mockReset().mockResolvedValue({ ok: true });
+  // Par défaut le dépôt dans le back-office est désactivé (pas d'adresse d'API) : le formulaire se comporte comme avant l'étape 10.6.
+  deposerDemande.mockReset().mockResolvedValue({ status: "disabled" });
   headerStore.clear();
   headerStore.set("x-forwarded-for", "10.0.0.1");
   ({ sendForm } = await import("@/app/actions/send-form"));
@@ -132,3 +136,86 @@ describe("sendForm : e-mail de confirmation", () => {
     expect(sendConfirmationMail).not.toHaveBeenCalled();
   });
 });
+
+describe("sendForm : enregistrement dans le back-office (étape 10.6)", () => {
+  const trial = (fields: Record<string, string> = {}) => data({ kind: "trial", page: "/fr/essai-gratuit", ...fields });
+
+  it("dépose la demande avec ce que la personne a écrit, la langue et la page", async () => {
+    deposerDemande.mockResolvedValueOnce({ status: "ok" });
+    expect(await sendForm(idle, data())).toEqual({ status: "success" });
+    expect(deposerDemande).toHaveBeenCalledTimes(1);
+    expect(deposerDemande.mock.calls[0][0]).toMatchObject({ kind: "contact", name: "Rado", email: "rado@exemple.mg", message: "Bonjour", consent: true });
+    expect(deposerDemande.mock.calls[0][1]).toEqual({ locale: "fr", page: "/fr/contact" });
+    expect(sendFormMail).toHaveBeenCalledTimes(1);
+  });
+
+  it("e-mail et dépôt sont lancés en même temps (le second ne attend pas la fin du premier)", async () => {
+    let signaler: () => void = () => undefined;
+    const deposeAppele = new Promise<void>((resolve) => (signaler = resolve));
+    deposerDemande.mockImplementationOnce(async () => {
+      signaler();
+      return { status: "ok" };
+    });
+    // Si le dépôt n'était lancé qu'après l'e-mail, ce test resterait bloqué ici.
+    sendFormMail.mockImplementationOnce(async () => {
+      await deposeAppele;
+      return { ok: true };
+    });
+    expect(await sendForm(idle, data())).toEqual({ status: "success" });
+  });
+
+  it("si l'e-mail échoue mais que le dépôt a réussi : succès (l'équipe verra la demande dans le back-office)", async () => {
+    const avertir = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    sendFormMail.mockResolvedValueOnce({ ok: false, reason: "send-failed" });
+    deposerDemande.mockResolvedValueOnce({ status: "ok" });
+    expect(await sendForm(idle, data())).toEqual({ status: "success" });
+    expect(avertir).toHaveBeenCalledWith(expect.stringContaining("PAS parti"));
+  });
+
+  it("si l'e-mail échoue mais que le dépôt a réussi, la confirmation à la personne part quand même", async () => {
+    sendFormMail.mockResolvedValueOnce({ ok: false, reason: "send-failed" });
+    deposerDemande.mockResolvedValueOnce({ status: "ok" });
+    expect(await sendForm(idle, trial())).toEqual({ status: "success", confirmation: true });
+  });
+
+  it("si le dépôt échoue mais que l'e-mail est parti : succès, et l'échec est écrit dans le journal sans donnée personnelle", async () => {
+    const erreur = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    deposerDemande.mockResolvedValueOnce({ status: "failed", detail: "HTTP 401 : EFANAMBY_API_KEY absente" });
+    expect(await sendForm(idle, data())).toEqual({ status: "success" });
+    expect(erreur).toHaveBeenCalledTimes(1);
+    const ligne = String(erreur.mock.calls[0][0]);
+    expect(ligne).toContain("NON enregistrée");
+    expect(ligne).toContain("HTTP 401");
+    for (const secret of ["Rado", "rado@exemple.mg", "Bonjour"]) expect(ligne).not.toContain(secret);
+  });
+
+  it("si les deux échouent : « failed »", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    sendFormMail.mockResolvedValueOnce({ ok: false, reason: "send-failed" });
+    deposerDemande.mockResolvedValueOnce({ status: "failed", detail: "HTTP 500" });
+    expect(await sendForm(idle, trial())).toMatchObject({ status: "error", code: "failed" });
+    expect(sendConfirmationMail).not.toHaveBeenCalled();
+  });
+
+  it("si l'e-mail échoue et que le dépôt est désactivé : « failed » (comportement d'avant l'étape 10.6)", async () => {
+    sendFormMail.mockResolvedValueOnce({ ok: false, reason: "not-configured" });
+    expect(await sendForm(idle, data())).toMatchObject({ status: "error", code: "failed" });
+  });
+
+  it("ne dépose rien pour une demande invalide, un robot, un envoi trop rapide ou une adresse trop active", async () => {
+    await sendForm(idle, data({ email: "pas-un-mail" }));
+    await sendForm(idle, data({ hp_note: "http://spam.example" }));
+    await sendForm(idle, data({ ts: String(Date.now() - 300) }));
+    expect(deposerDemande).not.toHaveBeenCalled();
+    for (let i = 0; i < 5; i++) await sendForm(idle, data());
+    deposerDemande.mockClear();
+    expect(await sendForm(idle, data())).toMatchObject({ status: "error", code: "failed" });
+    expect(deposerDemande).not.toHaveBeenCalled();
+  });
+
+  it("le type « trial » du site est transmis tel quel au module de dépôt (la traduction en « essai » s'y fait)", async () => {
+    await sendForm(idle, trial());
+    expect(deposerDemande.mock.calls[0][0]).toMatchObject({ kind: "trial" });
+  });
+});
+
