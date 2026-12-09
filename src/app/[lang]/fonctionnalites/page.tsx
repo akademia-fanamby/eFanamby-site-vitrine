@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { FeatureCards } from "@/components/sections/feature-cards";
 import { Photo } from "@/components/ui/photo";
-import type { ImageKey } from "@/lib/images";
 import { getFonctionnalites } from "@/lib/fonctionnalites";
 import { getModes } from "@/lib/modes";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
+import { choisirPhotoPublic } from "@/lib/photos-publics";
+import { getPublics } from "@/lib/publics";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { t } = await loadPage(params, "features");
@@ -26,6 +27,16 @@ export default async function FeaturesPage({ params }: PageProps) {
   // de l'API, ceux des fichiers de langue. Trois au plus (le bandeau tient sur une ligne).
   const modesLus = await getModes(lang);
   const modes = modesLus ? modesLus.map((m) => ({ key: m.id, title: m.titre, text: m.texte })) : f.modes.map((m) => ({ key: m.title, title: m.title, text: m.text }));
+
+  // Étape 10.4.2.3.3.3 : les trois publics (titre, texte, photo) et le titre de la section viennent du back-office ; sans réponse de l'API, ceux
+  // des fichiers de langue (la photo suit alors la position : voir lib/photos-publics.ts). Chaque public porte le nom de SA photo : masquer ou
+  // déplacer une carte ne change pas la photo des autres. Trois au plus (la bande compte trois colonnes).
+  const publicsLus = await getPublics(lang);
+  const publics = publicsLus
+    ? publicsLus.items.map((a) => ({ key: a.id, title: a.titre, text: a.texte, photo: a.photo }))
+    : f.audiences.map((a) => ({ key: a.title, title: a.title, text: a.text, photo: null }));
+  const publicsTitle = publicsLus?.titre ?? f.audiencesTitle;
+  const publicsAccent = publicsLus?.titre ? (publicsLus.accent ?? "") : f.audiencesAccent;
 
   return (
     <>
@@ -69,23 +80,19 @@ export default async function FeaturesPage({ params }: PageProps) {
       <section className="pb-[96px] max-md:pb-14">
         <div className="wrap grid grid-cols-[1fr_701px] gap-x-8 rounded-[20px] bg-navy py-10 pl-9 pr-10 max-xl:grid-cols-1 max-xl:gap-8 max-xl:px-8 max-md:p-6">
           <h2 className="t-h2 m-0 max-w-[290px] text-[36px] leading-[1.28] text-mint max-xl:max-w-none">
-            {f.audiencesTitle} <span className="text-green">{f.audiencesAccent}</span>
+            {publicsTitle} <span className="text-green">{publicsAccent}</span>
           </h2>
           <ul className="grid grid-cols-3 gap-7 max-xl:gap-5 max-md:grid-cols-1">
-            {f.audiences.map((a, i) => {
-              // Même ordre que « audiences » dans les textes : club, médias, fédérations.
-              const { name: photo, alt } = [
-                { name: "audienceClub", alt: t.alt.audienceClub },
-                { name: "audienceMedia", alt: t.alt.audienceMedia },
-                { name: "audienceFederation", alt: t.alt.audienceFederation },
-              ][i] as { name: ImageKey; alt: string };
+            {publics.map((a, i) => {
+              // La photo (et son texte alternatif, qui porte la même clé) : celle que le nom du public désigne, sinon celle de sa position.
+              const photo = choisirPhotoPublic(a.photo, i);
               return (
-                <li key={a.title} data-reveal data-reveal-delay={i} className="relative isolate h-[539px] overflow-hidden rounded-[16px] max-xl:h-[420px] max-md:h-[360px]">
-                  <Photo name={photo} alt={alt} className="absolute inset-0 -z-10 size-full object-cover" sizes="(max-width: 768px) 90vw, 215px" />
+                <li key={a.key} data-reveal data-reveal-delay={i} className="relative isolate h-[539px] overflow-hidden rounded-[16px] max-xl:h-[420px] max-md:h-[360px]">
+                  <Photo name={photo} alt={t.alt[photo]} className="absolute inset-0 -z-10 size-full object-cover" sizes="(max-width: 768px) 90vw, 215px" />
                   <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(6_6_45/0.92)_0%,rgb(6_6_45/0.55)_35%,rgb(6_6_45/0.25)_100%)]" />
                   <div className="absolute inset-x-0 bottom-0 p-[18px] pb-[26px] text-mint">
                     <h3 className="m-0 text-[18px] font-bold leading-[1.05]">{a.title}</h3>
-                    <p className="m-0 mt-1.5 text-[13px] leading-[1.3]">{a.text}</p>
+                    {a.text !== "" && <p className="m-0 mt-1.5 text-[13px] leading-[1.3]">{a.text}</p>}
                   </div>
                 </li>
               );
