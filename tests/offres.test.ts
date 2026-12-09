@@ -333,3 +333,83 @@ describe("getTableau : le tableau comparatif de la page Tarifs", () => {
     expect(await getTableau("fr")).toBeNull();
   });
 });
+
+describe("prixParCle : les prix cités par les repères {prix:cle}", () => {
+  const CODE = [{ price: "150.000 Ar" }, { price: "300.000 Ar" }, { price: "225.000 Ar" }, { price: "150.000 Ar" }];
+  const plan = (cle: string | null, price: string) => ({ cle, tag: "x", price, unit: "", offer: "", features: [] });
+
+  it("part des quatre prix du code, dans l'ordre des offres (Club/Coach, Médias, Fédérations, Scouting)", async () => {
+    const { prixParCle, CLES_OFFRES_CODE } = await load();
+    expect(CLES_OFFRES_CODE).toEqual(["club_coach", "medias", "federations", "scouting"]);
+    expect([...prixParCle(CODE, null)]).toEqual([
+      ["club_coach", "150.000 Ar"],
+      ["medias", "300.000 Ar"],
+      ["federations", "225.000 Ar"],
+      ["scouting", "150.000 Ar"],
+    ]);
+  });
+
+  it("les offres de la base remplacent ceux du code, clé par clé ; une carte du code (clé null) est ignorée", async () => {
+    const { prixParCle } = await load();
+    const prix = prixParCle(CODE, [plan("club_coach", "175.000 Ar"), plan(null, "1 Ar"), plan("nouvelle_offre", "99.000 Ar")]);
+    expect(prix.get("club_coach")).toBe("175.000 Ar");
+    expect(prix.get("medias")).toBe("300.000 Ar");
+    expect(prix.get("nouvelle_offre")).toBe("99.000 Ar");
+    expect(prix.size).toBe(5);
+  });
+
+  it("un code qui aurait moins de quatre offres ne casse rien", async () => {
+    const { prixParCle } = await load();
+    expect([...prixParCle([{ price: "10 Ar" }], null)]).toEqual([["club_coach", "10 Ar"]]);
+  });
+});
+
+describe("appliquerPrix : remplacer les repères {prix:cle} d'un texte", () => {
+  const PRIX = new Map([
+    ["club_coach", "175.000 Ar"],
+    ["medias", "300.000 Ar"],
+  ]);
+
+  it("remplace chaque repère par le prix de l'offre, même s'il y en a plusieurs ou si le même revient", async () => {
+    const { appliquerPrix } = await load();
+    expect(appliquerPrix("Club/Coach : {prix:club_coach}, Médias : {prix:medias}. Encore {prix:club_coach}.", PRIX)).toBe(
+      "Club/Coach : 175.000 Ar, Médias : 300.000 Ar. Encore 175.000 Ar.",
+    );
+  });
+
+  it("rend le texte tel quel quand il n'a aucun repère (le même texte, sans le copier)", async () => {
+    const { appliquerPrix } = await load();
+    const t = "Ces prix sont indicatifs. Accolades { } et {param:x} laissées.";
+    expect(appliquerPrix(t, PRIX)).toBe(t);
+  });
+
+  it("laisse un repère à la clé inconnue et ne le signale qu'une fois, avec la clé (jamais le texte)", async () => {
+    const { appliquerPrix } = await load();
+    expect(appliquerPrix("Offre {prix:inconnue} et encore {prix:inconnue}, texte secret.", PRIX)).toBe("Offre {prix:inconnue} et encore {prix:inconnue}, texte secret.");
+    appliquerPrix("{prix:inconnue}", PRIX);
+    const messages = avertissements().filter((m) => m.includes("offre inconnue"));
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("inconnue");
+    expect(messages[0]).not.toContain("secret");
+  });
+
+  it("n'interprète que la forme exacte {prix:cle} (minuscules, chiffres, tiret bas), sans espace", async () => {
+    const { appliquerPrix } = await load();
+    for (const t of ["{prix: club_coach}", "{Prix:club_coach}", "{prix:Club_Coach}", "{prix:club-coach}", "{prix:}", "{prix:club_coach"]) {
+      expect(appliquerPrix(t, PRIX)).toBe(t);
+    }
+    // Des accolades en plus autour d'un repère valide ne l'empêchent pas d'être remplacé : seul le repère change.
+    expect(appliquerPrix("{{prix:club_coach}}", PRIX)).toBe("{175.000 Ar}");
+  });
+
+  it("insère le prix comme du texte : les caractères spéciaux de remplacement ($&, $1…) ne sont pas interprétés", async () => {
+    const { appliquerPrix } = await load();
+    const prix = new Map([["club_coach", "$& $1 $$ <b>1</b>"]]);
+    expect(appliquerPrix("A {prix:club_coach} B", prix)).toBe("A $& $1 $$ <b>1</b> B");
+  });
+
+  it("un texte vide reste vide", async () => {
+    const { appliquerPrix } = await load();
+    expect(appliquerPrix("", PRIX)).toBe("");
+  });
+});

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Faq } from "@/components/ui/faq";
 import { Photo } from "@/components/ui/photo";
 import { getFaq } from "@/lib/faq";
-import { celluleDuCode, getOffres, getTableau, type CelluleLue, type LigneLue, type PlanLu } from "@/lib/offres";
+import { appliquerPrix, celluleDuCode, getOffres, getTableau, prixParCle, type CelluleLue, type LigneLue, type PlanLu } from "@/lib/offres";
 import { buildMetadata, loadPage, type PageProps } from "@/lib/page";
 import { path } from "@/lib/paths";
 
@@ -19,11 +19,13 @@ export default async function PricingPage({ params }: PageProps) {
   const p = t.pricing;
   const trialHref = path(lang, "trial");
   // Étape 10.4.2.1 : la liste des questions (et le titre du bloc) vient du back-office ; sans réponse de l'API, celle des fichiers de langue.
-  const faq = await getFaq(lang, "pricing");
-  const faqItems = faq ? faq.items.map((f) => ({ q: f.q, a: f.a })) : p.faq;
   // Étape 10.5.3 : les cartes des offres et le tableau comparatif viennent du back-office (T offre, T tableau ligne…), chacun avec son bloc ; sans réponse
   // utilisable de l'API, la page garde ses offres et son tableau du code (fichiers de langue), comme avant.
-  const [offres, tableau] = await Promise.all([getOffres(lang), getTableau(lang)]);
+  const [faq, offres, tableau] = await Promise.all([getFaq(lang, "pricing"), getOffres(lang), getTableau(lang)]);
+  // Étape 10.5.4 : un texte de la FAQ peut citer le prix d'une offre par un repère {prix:club_coach} ; il est remplacé par le prix affiché de la carte
+  // (celui de la base, ou celui du code si l'API ne répond pas), de sorte que la FAQ ne contredit jamais les cartes.
+  const prix = prixParCle(p.plans, offres?.plans ?? null);
+  const faqItems = (faq ? faq.items : p.faq).map((f) => ({ q: appliquerPrix(f.q, prix), a: f.a === null ? null : appliquerPrix(f.a, prix) }));
   const plans: PlanLu[] = offres ? offres.plans : p.plans.map((plan) => ({ cle: null, tag: plan.tag, price: plan.price, unit: plan.unit, offer: plan.offer, features: [...plan.features] }));
   const featuresLabel = offres?.etiquette ?? p.featuresLabel;
   const tableTitle = tableau?.titre ?? p.tableTitle;

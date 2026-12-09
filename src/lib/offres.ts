@@ -341,3 +341,45 @@ export async function getTableau(locale: Locale): Promise<TableauLu | null> {
   }
   return { titre: bloc.titre, tetes: offres.map((o) => o.nom), lignes: liste };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Les repères {prix:cle} des textes (étape 10.5.4)
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** Les clés des quatre offres du code, dans l'ordre de `pricing.plans` (ce sont aussi les clés des offres de la base). */
+export const CLES_OFFRES_CODE: readonly string[] = ["club_coach", "medias", "federations", "scouting"];
+
+/**
+ * Les prix tels qu'ils s'affichent (« 150.000 Ar »), par clé d'offre, pour les repères {prix:cle} des textes : une réponse de FAQ peut citer le
+ * prix d'une offre sans l'écrire en dur, il suit alors celui de T offre.
+ * On part des quatre prix du CODE (le secours : un prix reste toujours affichable), puis les offres lues dans la base les remplacent.
+ */
+export function prixParCle(plansCode: readonly { price: string }[], plansLus: readonly PlanLu[] | null): Map<string, string> {
+  const prix = new Map<string, string>();
+  CLES_OFFRES_CODE.forEach((cle, i) => {
+    const plan = plansCode[i];
+    if (plan) prix.set(cle, plan.price);
+  });
+  for (const plan of plansLus ?? []) if (plan.cle !== null) prix.set(plan.cle, plan.price);
+  return prix;
+}
+
+const REPERE_PRIX = /\{prix:([a-z0-9_]{1,40})\}/g;
+const reperesSignales = new Set<string>();
+
+/**
+ * Remplace chaque repère {prix:cle} du texte par le prix de l'offre. Un repère dont la clé est inconnue est laissé tel quel (visible, donc facile
+ * à corriger dans le back-office) et signalé UNE fois dans le terminal. Le prix est inséré comme du texte : jamais interprété.
+ */
+export function appliquerPrix(texte: string, prix: ReadonlyMap<string, string>): string {
+  if (!texte.includes("{prix:")) return texte;
+  return texte.replace(REPERE_PRIX, (repere, cle: string) => {
+    const valeur = prix.get(cle);
+    if (valeur !== undefined) return valeur;
+    if (!reperesSignales.has(cle)) {
+      reperesSignales.add(cle);
+      console.warn(`[e-Fanamby] un texte cite le prix d'une offre inconnue (${cle}) : le repère est laissé tel quel.`);
+    }
+    return repere;
+  });
+}
