@@ -193,6 +193,29 @@ details > summary::-webkit-details-marker { display: none; }
 @media (max-width: 767px) { .wrap { --gutter: 24px; } }
 @media (max-width: 389px) { .wrap { --gutter: 20px; } }
 
+/* ---------- Listes dont le NOMBRE d'éléments change (un contenu masqué ou retiré depuis le back-office) ----------
+   Règle du site : quand un élément disparaît, le design suit, et les éléments restants GARDENT LA TAILLE qu'ils ont quand la grille est pleine.
+   Où ils se placent dépend de la liste (décision du 13/12/2026) :
+   - cartes d'offres de la page Tarifs : centrées (.offres-cartes, plus bas) ;
+   - cartes de Fonctionnalités, chiffres de l'Accueil : une grille ordinaire, la dernière rangée incomplète reste alignée à gauche, dans l'ordre ;
+   - photos des publics : calées à droite du titre sur ordinateur (.grille-souple avec --just:flex-end), à gauche quand la section s'empile.
+   .grille-souple : colonnes de largeur fixe, qui restent de cette largeur quand il y a moins d'éléments que de colonnes.
+   Usage : <ul className="grille-souple [--cols:3] [--gx:28px] [--just:flex-end] max-md:[--cols:1]"> ; --cols = nombre de colonnes à cette largeur d'écran,
+   --gx = espace entre colonnes, --gy = espace entre rangées (par défaut = --gx), --just = alignement de chaque rangée (flex-start par défaut,
+   flex-end à droite, center au centre). Chaque enfant direct est un élément de la grille. */
+@utility grille-souple {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: var(--just, flex-start);
+  column-gap: var(--gx, 16px);
+  row-gap: var(--gy, var(--gx, 16px));
+  & > * {
+    flex: 0 0 auto;
+    min-width: 0;
+    width: calc((100% - (var(--cols, 3) - 1) * var(--gx, 16px)) / var(--cols, 3));
+  }
+}
+
 /* Feuille claire à haut arrondi qui recouvre le bas d'un hero sombre. */
 :root {
   --header-h: 76px;       /* hauteur de l'en-tête (collant) */
@@ -250,6 +273,29 @@ details > summary::-webkit-details-marker { display: none; }
    --r vaut 0,45 × --cut par défaut ; --rb = rayon des coins droits (comme rounded-[…]) pour le contour .lined. */
 @layer components {
   .rc { --r: calc(var(--cut, 14px) * 0.45); }
+}
+
+/* ---------- Cartes d'offres de la page Tarifs (1 à 4 cartes publiées) ----------
+   Avec 4 offres : 4 colonnes de 1/4 de la largeur, 17 px entre elles (la maquette). Avec moins d'offres, les cartes gardent CETTE largeur,
+   se centrent, et l'espace entre elles grandit (17 px × (5 − nombre de cartes) : 34 px pour 3, 51 px pour 2) pour que la rangée reste aérée.
+   La page fixe --n (nombre de cartes) et --gx (espace) ; en dessous de 1280 px, 2 colonnes (tablette) puis 1 (mobile) : une carte seule en bout de rangée
+   se place au centre, à la largeur d'une colonne. Les cartes d'une même grille gardent toutes la même hauteur (auto-rows-fr posé par la page). */
+@layer components {
+  .offres-cartes { --n: 4; --gx: 17px; }
+  @media (min-width: 1280px) {
+    .offres-cartes {
+      grid-template-columns: repeat(var(--n), calc((100% - 3 * 17px) / 4));
+      justify-content: center;
+      column-gap: var(--gx);
+    }
+  }
+  @media (min-width: 768px) and (max-width: 1279px) {
+    .offres-cartes > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: calc((100% - 20px) / 2);
+    }
+  }
 }
 .cut-tr-bl.rc {
   clip-path: polygon(0px 0px, calc(100% + var(--cut,14px) * -1 + var(--r) * -0.4142) 0px, calc(100% + var(--cut,14px) * -1 + var(--r) * -0.2191) calc(var(--r) * 0.0192), calc(100% + var(--cut,14px) * -1 + var(--r) * -0.0315) calc(var(--r) * 0.0761), calc(100% + var(--cut,14px) * -1 + var(--r) * 0.1414) calc(var(--r) * 0.1685), calc(100% + var(--cut,14px) * -1 + var(--r) * 0.2929) calc(var(--r) * 0.2929), calc(100% + var(--r) * -0.2929) calc(var(--cut,14px) + var(--r) * -0.2929), calc(100% + var(--r) * -0.1685) calc(var(--cut,14px) + var(--r) * -0.1414), calc(100% + var(--r) * -0.0761) calc(var(--cut,14px) + var(--r) * 0.0315), calc(100% + var(--r) * -0.0192) calc(var(--cut,14px) + var(--r) * 0.2191), 100% calc(var(--cut,14px) + var(--r) * 0.4142), 100% 100%, calc(var(--cut,14px) + var(--r) * 0.4142) 100%, calc(var(--cut,14px) + var(--r) * 0.2191) calc(100% + var(--r) * -0.0192), calc(var(--cut,14px) + var(--r) * 0.0315) calc(100% + var(--r) * -0.0761), calc(var(--cut,14px) + var(--r) * -0.1414) calc(100% + var(--r) * -0.1685), calc(var(--cut,14px) + var(--r) * -0.2929) calc(100% + var(--r) * -0.2929), calc(var(--r) * 0.2929) calc(100% + var(--cut,14px) * -1 + var(--r) * 0.2929), calc(var(--r) * 0.1685) calc(100% + var(--cut,14px) * -1 + var(--r) * 0.1414), calc(var(--r) * 0.0761) calc(100% + var(--cut,14px) * -1 + var(--r) * -0.0315), calc(var(--r) * 0.0192) calc(100% + var(--cut,14px) * -1 + var(--r) * -0.2191), 0px calc(100% + var(--cut,14px) * -1 + var(--r) * -0.4142));

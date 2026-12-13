@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { Check, MinusIcon, SparkleFill } from "@/components/icons";
 import { BoutonSite, GroupeBoutons } from "@/components/ui/bouton-site";
 import { Faq } from "@/components/ui/faq";
@@ -31,6 +32,9 @@ export default async function PricingPage({ params }: PageProps) {
   const faqItems = (faq ? faq.items : p.faq).map((f) => ({ q: appliquerPrix(f.q, prix), a: f.a === null ? null : appliquerPrix(f.a, prix) }));
   const plans: PlanLu[] = offres ? offres.plans : p.plans.map((plan) => ({ cle: null, tag: plan.tag, price: plan.price, unit: plan.unit, offer: plan.offer, features: [...plan.features] }));
   const featuresLabel = offres?.etiquette ?? p.featuresLabel;
+  // Une offre masquée (ou retirée) depuis le back-office : les cartes restantes gardent leur largeur, se centrent et s'espacent davantage (voir .offres-cartes dans globals.css).
+  const nbCartes = Math.min(Math.max(plans.length, 1), 4);
+  const grilleOffres = { "--n": nbCartes, "--gx": `${17 * (5 - nbCartes)}px` } as CSSProperties;
   // Étape 10.4.4 : le bouton des cartes (le même sur les quatre) et les boutons de la FAQ (un lien sous les questions, un bouton sur la photo)
   // viennent du back-office, chacun avec son bloc ; sans réponse de l'API, ceux du code (les mêmes qu'avant).
   const [blocOffres, blocFaq] = await Promise.all([getBloc(lang, "pricing", "offres"), getBloc(lang, "pricing", "faq")]);
@@ -64,7 +68,7 @@ export default async function PricingPage({ params }: PageProps) {
 
           {/* Les quatre cartes sont identiques (même largeur, même hauteur, même gabarit). Contour violet, pastille et prix violets, bouton plus clair :
               c'est l'état « survol / appui / focus clavier » de la maquette, appliqué à la carte touchée, pas une carte mise en avant. */}
-          <ul className="mt-[80px] grid list-none grid-cols-4 gap-x-[17px] p-0 max-xl:auto-rows-fr max-xl:grid-cols-2 max-xl:gap-5 max-md:mt-7 max-md:grid-cols-1">
+          <ul style={grilleOffres} className="offres-cartes mt-[80px] grid list-none p-0 max-xl:auto-rows-fr max-xl:grid-cols-2 max-xl:gap-5 max-md:mt-7 max-md:grid-cols-1">
             {plans.map((plan, i) => (
               <li
                 key={plan.cle ?? plan.tag}

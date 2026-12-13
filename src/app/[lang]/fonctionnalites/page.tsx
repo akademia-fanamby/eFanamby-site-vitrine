@@ -90,7 +90,7 @@ export default async function FeaturesPage({ params }: PageProps) {
           <h2 className="t-h2 m-0 max-w-[290px] text-[36px] leading-[1.28] text-mint max-xl:max-w-none">
             {publicsTitle} <span className="text-green">{publicsAccent}</span>
           </h2>
-          <ul className="grid grid-cols-3 gap-7 max-xl:gap-5 max-md:grid-cols-1">
+          <ul className="grille-souple [--cols:3] [--gx:28px] [--just:flex-end] max-xl:[--gx:20px] max-xl:[--just:flex-start] max-md:[--cols:1]">
             {publics.map((a, i) => {
               // La photo (et son texte alternatif, qui porte la même clé) : celle que le nom du public désigne, sinon celle de sa position.
               const photo = choisirPhotoPublic(a.photo, i);
