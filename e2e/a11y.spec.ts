@@ -33,6 +33,7 @@ for (const lang of ALL_LOCALES.filter((l) => l !== "fr")) {
 test("formulaire en erreur : aucune violation axe", async ({ page }) => {
   await page.goto("/fr/contact");
   await page.waitForLoadState("networkidle");
+  await page.getByRole("checkbox").check(); // sinon « Envoyer » est grisé
   await page.getByRole("button", { name: "Envoyer" }).click();
   await expect(page.locator("p[role=alert]")).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();

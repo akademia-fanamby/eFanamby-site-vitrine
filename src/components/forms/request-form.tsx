@@ -72,6 +72,15 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
   const [picked, setPicked] = useState<FormKind | null>(null);
   const kind: FormKind = picked ?? (variant === "trial" ? (formule === "demo" ? "demo" : "trial") : "contact");
   const [clientErrors, setClientErrors] = useState<FieldErrors | null>(null);
+  // Case de consentement (remarque R1 de la revue du 11/12) : tant qu'elle n'est pas cochée, « Envoyer » est grisé. Le serveur refuse de toute façon un envoi sans consentement.
+  const [consent, setConsent] = useState(false);
+  // Après chaque réponse du serveur, React remet le formulaire à zéro : la case reprend la valeur renvoyée par le serveur (defaultChecked ci-dessous).
+  // L'état du bouton doit suivre la case réelle ; sans cette ligne, un échec du serveur laisserait la case décochée et « Envoyer » actif.
+  const [lastState, setLastState] = useState(state);
+  if (state !== lastState) {
+    setLastState(state);
+    if (state.status === "error") setConsent(state.values.consent);
+  }
   const tsRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const summaryRef = useRef<HTMLParagraphElement>(null);
@@ -233,9 +242,12 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
             type="checkbox"
             name="consent"
             defaultChecked={values?.consent ?? false}
+            onChange={(event) => setConsent(event.target.checked)}
+            // « off » : le navigateur ne doit pas recocher la case tout seul (rechargement, retour arrière) sans que le bouton le sache.
+            autoComplete="off"
             required
             aria-invalid={errors.consent ? true : undefined}
-            aria-describedby={errors.consent ? `${id}-consent-err` : undefined}
+            aria-describedby={errors.consent ? `${id}-consent-err` : consent ? undefined : `${id}-consent-hint`}
             className="mt-0.5 size-[18px] shrink-0 cursor-pointer accent-[#2fde97]"
           />
           <span>
@@ -253,10 +265,12 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
         )}
       </div>
 
-      <div className="pl-2">
+      {/* Rangée du bouton : la phrase d'aide se place à droite du bouton quand il y a de la place (Contact, ordinateur : la hauteur de la page ne change pas),
+          sinon elle passe dessous (bouton pleine largeur : Essai gratuit, mobile). */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-2">
         <Button
           type="submit"
-          disabled={pending}
+          disabled={pending || !consent}
           variant={variant === "trial" ? "green" : "mint"}
           full={variant === "trial"}
           icon={variant === "trial" ? null : "arrow"}
@@ -264,6 +278,12 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
         >
           {pending ? t.sending : t.send}
         </Button>
+        {/* Explique pourquoi « Envoyer » est grisé : même phrase que l'erreur de consentement (déjà traduite dans les 4 langues), en discret. */}
+        {!consent && !errors.consent && (
+          <p id={`${id}-consent-hint`} className="m-0 min-w-0 grow basis-[180px] text-[12px] leading-[1.4] text-mint/80">
+            {t.errorConsent}
+          </p>
+        )}
       </div>
     </form>
   );

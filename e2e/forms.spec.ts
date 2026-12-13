@@ -26,18 +26,20 @@ test.describe("Contact", () => {
     await page.waitForLoadState("networkidle");
   });
 
-  test("un formulaire vide affiche les erreurs, annonce le résumé et ne part pas", async ({ page }) => {
+  test("un formulaire vide (case cochée) affiche les erreurs, annonce le résumé et ne part pas", async ({ page }) => {
+    await page.getByRole("checkbox").check(); // sans la case cochée, « Envoyer » est grisé (voir plus bas)
     await submit(page).click();
     const summary = page.locator("p[role=alert]");
     await expect(summary).toHaveText(f.errorSummary);
     await expect(summary).toBeFocused();
     await expect(page.getByText(f.errorRequired)).toHaveCount(3); // nom, e-mail, message
-    await expect(page.getByText(f.errorConsent)).toHaveCount(1);
+    await expect(page.getByText(f.errorConsent)).toHaveCount(0); // case cochée : ni erreur ni phrase d'aide de consentement
     await expect(page.getByLabel(f.name, { exact: false }).first()).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByRole("status")).toHaveCount(0);
   });
 
   test("chaque erreur est reliée à son champ (aria-describedby)", async ({ page }) => {
+    await page.getByRole("checkbox").check();
     await submit(page).click();
     const email = page.getByLabel(f.email, { exact: false });
     const id = await email.getAttribute("aria-describedby");
@@ -53,11 +55,37 @@ test.describe("Contact", () => {
     await expect(page.getByText(f.errorRequired)).toHaveCount(0);
   });
 
-  test("le consentement est obligatoire", async ({ page }) => {
+  test("« Envoyer » est grisé tant que la case de consentement n'est pas cochée, avec une phrase qui explique pourquoi (R1)", async ({ page }) => {
+    await expect(submit(page)).toBeDisabled();
+    await expect(page.getByRole("checkbox")).not.toBeChecked();
+    await expect(page.getByText(f.errorConsent)).toBeVisible();
+    await expect(page.getByRole("checkbox")).toHaveAccessibleDescription(f.errorConsent);
+    await fillValid(page); // coche la case
+    await expect(submit(page)).toBeEnabled();
+    await expect(page.getByText(f.errorConsent)).toHaveCount(0);
+    await page.getByRole("checkbox").uncheck();
+    await expect(submit(page)).toBeDisabled();
+    await expect(page.getByText(f.errorConsent)).toBeVisible();
+  });
+
+  test("case décochée : la touche Entrée dans un champ n'envoie rien et ne montre aucune erreur", async ({ page }) => {
     await fillValid(page);
     await page.getByRole("checkbox").uncheck();
+    await waitHuman(page);
+    await page.getByLabel(f.name, { exact: false }).first().press("Enter");
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(page.locator("p[role=alert]")).toHaveCount(0);
+  });
+
+  test("bouton réactivé de force sans consentement : le formulaire refuse quand même (erreur de consentement, une seule fois)", async ({ page }) => {
+    await fillValid(page);
+    await page.getByRole("checkbox").uncheck();
+    await submit(page).evaluate((el) => el.removeAttribute("disabled"));
     await submit(page).click();
-    await expect(page.getByText(f.errorConsent)).toBeVisible();
+    await expect(page.locator("p[role=alert]")).toHaveText(f.errorSummary);
+    await expect(page.getByText(f.errorConsent)).toHaveCount(1);
+    await expect(page.getByRole("status")).toHaveCount(0);
   });
 
   test("un texte trop long est refusé", async ({ page }) => {
@@ -184,6 +212,7 @@ test.describe("Essai gratuit / démo", () => {
   test("les erreurs gardent les valeurs déjà saisies", async ({ page }) => {
     await page.goto("/fr/essai-gratuit");
     await page.getByLabel(f.name, { exact: false }).first().fill("Rado Rakoto");
+    await page.getByRole("checkbox").check();
     await submit(page).click();
     await expect(page.getByLabel(f.name, { exact: false }).first()).toHaveValue("Rado Rakoto");
     await expect(page.getByText(f.errorRequired)).toHaveCount(1); // e-mail seul : le message est facultatif ici
@@ -193,9 +222,13 @@ test.describe("Essai gratuit / démo", () => {
 test.describe("Formulaire traduit", () => {
   test("anglais : libellés et erreurs en anglais", async ({ page }) => {
     await page.goto("/en/contact");
-    await page.getByRole("button", { name: en.common.send }).click();
+    const send = page.getByRole("button", { name: en.common.send });
+    await expect(send).toBeDisabled();
+    await expect(page.getByText(en.form.errorConsent)).toBeVisible(); // phrase d'aide, en anglais
+    await page.getByRole("checkbox").check();
+    await send.click();
     await expect(page.locator("p[role=alert]")).toHaveText(en.form.errorSummary);
-    await expect(page.getByText(en.form.errorConsent)).toBeVisible();
+    await expect(page.getByText(en.form.errorRequired)).toHaveCount(3);
   });
 });
 
