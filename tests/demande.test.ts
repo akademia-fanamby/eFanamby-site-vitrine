@@ -106,6 +106,27 @@ describe("deposerDemande", () => {
     expect(r.status === "failed" && r.detail).toContain("plafond");
   });
 
+  it("409 avec le code « essai_deja_utilise » : « exists » (R2, un seul essai gratuit par adresse e-mail)", async () => {
+    fetchMock.mockResolvedValueOnce(reponse(409, { status: 409, message: "Essai gratuit déjà utilisé avec cette adresse", errors: "essai_deja_utilise" }));
+    expect(await deposerDemande(valeurs, meta)).toEqual({ status: "exists" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("409 générique de l'API (contrainte de la base) : reste un échec, jamais un « exists »", async () => {
+    fetchMock.mockResolvedValueOnce(reponse(409, { status: 409, message: "Constraint violation", errors: "duplicate key" }));
+    expect(await deposerDemande(valeurs, meta)).toEqual({ status: "failed", detail: "HTTP 409" });
+  });
+
+  it("409 sans corps lisible : « failed » sans exception", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("<html>Conflict</html>", { status: 409 }));
+    expect(await deposerDemande(valeurs, meta)).toEqual({ status: "failed", detail: "HTTP 409" });
+  });
+
+  it("le code « essai_deja_utilise » sur un autre statut que 409 n'est pas pris pour un refus", async () => {
+    fetchMock.mockResolvedValueOnce(reponse(500, { message: "An unexpected error occurred", errors: "essai_deja_utilise" }));
+    expect(await deposerDemande(valeurs, meta)).toEqual({ status: "failed", detail: "HTTP 500" });
+  });
+
   it("500 : le code seul", async () => {
     fetchMock.mockResolvedValueOnce(reponse(500, { message: "An unexpected error occurred" }));
     expect(await deposerDemande(valeurs, meta)).toEqual({ status: "failed", detail: "HTTP 500" });

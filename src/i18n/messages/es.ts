@@ -307,6 +307,7 @@ export const es: Messages = {
     errorEmail: "Introduzca una dirección de correo válida.",
     errorTooLong: "Este texto es demasiado largo.",
     errorConsent: "Marque la casilla para enviar su solicitud.",
+    errorTrialUsed: "Esta dirección de correo electrónico ya ha utilizado la prueba gratuita. Puede solicitar una demo o escribirnos desde la página de Contacto.",
     errorSummary: "El formulario contiene errores. Corrija los campos señalados.",
     success: "Gracias, su mensaje se ha enviado. Nos pondremos en contacto con usted.",
     successConfirmation: "Se le acaba de enviar un correo electrónico de confirmación (revise su carpeta de correo no deseado).",

@@ -40,6 +40,7 @@ export type FormLabels = {
   errorEmail: string;
   errorTooLong: string;
   errorConsent: string;
+  errorTrialUsed: string;
   errorSummary: string;
   success: string;
   successConfirmation: string;
@@ -94,13 +95,15 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
   const serverErrors = state.status === "error" && state.code === "invalid" ? state.errors : null;
   const errors: FieldErrors = clientErrors ?? serverErrors ?? {};
   const failed = state.status === "error" && state.code === "failed";
+  const used = state.status === "error" && state.code === "used";
   const values = state.status === "error" ? state.values : null;
   const errorCount = Object.keys(errors).length;
 
   // Après une erreur renvoyée par le serveur : le focus va au résumé, puis chaque champ en erreur est annoncé.
+  // Idem quand l'API répond « cette adresse a déjà eu son essai gratuit » (R2) : sans le focus, le message, en haut du formulaire, resterait hors de l'écran sur mobile.
   useEffect(() => {
-    if (serverErrors) summaryRef.current?.focus();
-  }, [serverErrors]);
+    if (state.status === "error" && state.code !== "failed") summaryRef.current?.focus();
+  }, [state]);
   useEffect(() => {
     if (state.status === "success") successRef.current?.focus();
   }, [state.status]);
@@ -160,7 +163,7 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
         </fieldset>
       )}
 
-      {(errorCount > 0 || failed) && (
+      {(errorCount > 0 || failed || used) && (
         <p ref={summaryRef} tabIndex={-1} role="alert" className="mb-5 mt-0 rounded-[10px] bg-[#ff9b9b]/15 px-4 py-3 text-[14px] leading-[1.4] text-[#ffb3b3] outline-none">
           {failed ? (
             <>
@@ -170,6 +173,8 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
               </a>
               .
             </>
+          ) : used ? (
+            t.errorTrialUsed
           ) : (
             t.errorSummary
           )}

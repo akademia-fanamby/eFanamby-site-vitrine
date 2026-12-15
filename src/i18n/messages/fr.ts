@@ -310,6 +310,7 @@ export const fr = {
     errorEmail: "Saisissez une adresse e-mail valide.",
     errorTooLong: "Ce texte est trop long.",
     errorConsent: "Merci de cocher la case pour envoyer votre demande.",
+    errorTrialUsed: "Cette adresse e-mail a déjà utilisé l'essai gratuit. Vous pouvez demander une démo ou nous écrire depuis la page Contact.",
     errorSummary: "Le formulaire contient des erreurs. Corrigez les champs signalés.",
     success: "Merci, votre message est bien envoyé. Nous reviendrons vers vous.",
     successConfirmation: "Un e-mail de confirmation vient de vous être envoyé (pensez à vérifier vos courriers indésirables).",

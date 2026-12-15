@@ -219,3 +219,74 @@ describe("sendForm : enregistrement dans le back-office (étape 10.6)", () => {
   });
 });
 
+describe("sendForm : un seul essai gratuit par adresse e-mail (R2)", () => {
+  const trial = (fields: Record<string, string> = {}) => data({ kind: "trial", page: "/fr/essai-gratuit", ...fields });
+
+  it("pour un essai, le dépôt est fait AVANT l'e-mail à l'équipe (l'API peut refuser)", async () => {
+    const ordre: string[] = [];
+    deposerDemande.mockImplementationOnce(async () => {
+      ordre.push("depot");
+      return { status: "ok" };
+    });
+    sendFormMail.mockImplementationOnce(async () => {
+      ordre.push("mail");
+      return { ok: true };
+    });
+    expect(await sendForm(idle, trial())).toEqual({ status: "success", confirmation: true });
+    expect(ordre).toEqual(["depot", "mail"]);
+  });
+
+  it("« essai déjà utilisé » : message d'erreur dédié, valeurs conservées, ni mail à l'équipe ni confirmation", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    deposerDemande.mockResolvedValueOnce({ status: "exists" });
+    const r = await sendForm(idle, trial());
+    expect(r).toMatchObject({ status: "error", code: "used", values: { kind: "trial", email: "rado@exemple.mg", name: "Rado", consent: true } });
+    expect(sendFormMail).not.toHaveBeenCalled();
+    expect(sendConfirmationMail).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledTimes(1);
+    const ligne = String(info.mock.calls[0][0]);
+    for (const secret of ["Rado", "rado@exemple.mg", "Bonjour"]) expect(ligne).not.toContain(secret);
+  });
+
+  it("la démo et le formulaire Contact ne sont pas limités : e-mail et dépôt restent lancés ensemble, même si l'API répond « exists »", async () => {
+    for (const kind of ["demo", "contact"]) {
+      sendFormMail.mockClear();
+      deposerDemande.mockClear().mockResolvedValueOnce({ status: "exists" });
+      expect(await sendForm(idle, data({ kind }))).toMatchObject({ status: "success" });
+      expect(sendFormMail).toHaveBeenCalledTimes(1);
+      expect(deposerDemande).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("dépôt en échec (API éteinte, 409 générique, clé refusée) : l'e-mail part comme avant, l'essai n'est pas bloqué", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    deposerDemande.mockResolvedValueOnce({ status: "failed", detail: "fetch failed" });
+    expect(await sendForm(idle, trial())).toEqual({ status: "success", confirmation: true });
+    expect(sendFormMail).toHaveBeenCalledTimes(1);
+  });
+
+  it("dépôt désactivé (pas d'adresse d'API) : l'e-mail part comme avant", async () => {
+    expect(await sendForm(idle, trial())).toEqual({ status: "success", confirmation: true });
+    expect(sendFormMail).toHaveBeenCalledTimes(1);
+  });
+
+  it("dépôt en échec ET e-mail en échec : « failed » (pas « used »)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    sendFormMail.mockResolvedValueOnce({ ok: false, reason: "send-failed" });
+    deposerDemande.mockResolvedValueOnce({ status: "failed", detail: "HTTP 500" });
+    expect(await sendForm(idle, trial())).toMatchObject({ status: "error", code: "failed" });
+  });
+
+  it("un essai refusé compte quand même dans la limite de 5 envois par IP (pas de contournement par essais répétés)", async () => {
+    deposerDemande.mockResolvedValue({ status: "exists" });
+    for (let i = 0; i < 5; i++) expect(await sendForm(idle, trial())).toMatchObject({ code: "used" });
+    expect(await sendForm(idle, trial())).toMatchObject({ status: "error", code: "failed" });
+    expect(deposerDemande).toHaveBeenCalledTimes(5);
+  });
+
+  it("le piège à robots et l'envoi trop rapide ne déposent rien, même pour un essai", async () => {
+    await sendForm(idle, trial({ hp_note: "http://spam.example" }));
+    await sendForm(idle, trial({ ts: String(Date.now() - 300) }));
+    expect(deposerDemande).not.toHaveBeenCalled();
+  });
+});

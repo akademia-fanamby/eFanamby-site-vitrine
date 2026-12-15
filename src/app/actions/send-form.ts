@@ -1,7 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
-import { deposerDemande } from "@/lib/demande";
+import { deposerDemande, type DepotResult } from "@/lib/demande";
 import { sendConfirmationMail, sendFormMail } from "@/lib/mail";
 import { FORM_RECIPIENT } from "@/lib/site";
 import { CONFIRMED_KINDS, HONEYPOT_FIELD, parseForm, validate, type FieldErrors, type FormValues } from "@/lib/validation";
@@ -10,7 +10,9 @@ export type FormState =
   | { status: "idle" }
   | { status: "success"; confirmation?: boolean; devNote?: DevNote }
   | { status: "error"; code: "invalid"; errors: FieldErrors; values: FormValues }
-  | { status: "error"; code: "failed"; values: FormValues };
+  | { status: "error"; code: "failed"; values: FormValues }
+  // Remarque R2 : cette adresse e-mail a déjà fait une demande d'essai gratuit (l'API l'a refusée). Rien n'est envoyé ni enregistré.
+  | { status: "error"; code: "used"; values: FormValues };
 
 /** Aide au développement (jamais renvoyée en production) : pourquoi « Succès » s'affiche sans qu'aucun e-mail ne parte. */
 export type DevNote = "dry-run" | "robot-trap" | "too-fast";
@@ -88,7 +90,21 @@ export async function sendForm(_previous: FormState, formData: FormData): Promis
   const page = String(formData.get("page") ?? "").slice(0, 200);
   // Deux copies de la demande, lancées EN MÊME TEMPS (la personne n'attend que la plus lente) : l'e-mail à l'équipe, et l'enregistrement
   // dans le back-office (page « Demandes », étape 10.6). Elles sont indépendantes : la demande est réussie si AU MOINS UNE a réussi.
-  const [result, depot] = await Promise.all([sendFormMail(values, { locale, page }), deposerDemande(values, { locale, page })]);
+  // Exception (remarque R2, un seul essai gratuit par adresse e-mail) : pour un ESSAI on dépose d'abord, car l'API peut répondre « cette adresse a déjà eu
+  // son essai » ; dans ce cas rien ne part à l'équipe. Si l'API ne répond pas, ou n'est pas configurée, on envoie l'e-mail comme avant (sans contrôle).
+  let result: Awaited<ReturnType<typeof sendFormMail>>;
+  let depot: DepotResult;
+  if (values.kind === "trial") {
+    depot = await deposerDemande(values, { locale, page });
+    if (depot.status === "exists") {
+      // Aucune donnée personnelle dans cette ligne.
+      console.info("[form] trial : refusé, cette adresse a déjà utilisé l'essai gratuit. Aucun e-mail envoyé, rien enregistré.");
+      return { status: "error", code: "used", values };
+    }
+    result = await sendFormMail(values, { locale, page });
+  } else {
+    [result, depot] = await Promise.all([sendFormMail(values, { locale, page }), deposerDemande(values, { locale, page })]);
+  }
   const dryRun = process.env.MAIL_DRY_RUN === "1";
   if (depot.status === "ok") {
     console.info(`[form] ${values.kind} : demande enregistrée dans le back-office (page Demandes).`);

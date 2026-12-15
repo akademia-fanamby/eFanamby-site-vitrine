@@ -308,6 +308,7 @@ export const mg: Messages = {
     errorEmail: "Ampidiro mailaka marina.",
     errorTooLong: "Lava loatra ity lahatsoratra ity.",
     errorConsent: "Ataovy tick ny boaty mba handefasana ny fangatahanao.",
+    errorTrialUsed: "Efa nampiasa ny andrana maimaim-poana ity adiresy mailaka ity. Azonao atao ny mangataka fampisehoana na manoratra anay amin'ny pejy Fifandraisana.",
     errorSummary: "Misy fahadisoana ao amin'ny fisie. Ahitsio ireo saha voalaza.",
     success: "Misaotra, lasa ny hafatrao. Hamaly anao izahay.",
     successConfirmation: "Vao nalefa aminao ny mailaka fanamarinana (jereo koa ny spam).",
