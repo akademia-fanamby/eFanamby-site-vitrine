@@ -2,6 +2,7 @@ import "server-only";
 import { LOCALES } from "@/i18n/config";
 import { apiBase, apiKey } from "@/i18n/api";
 import { avertir } from "@/lib/api-vue";
+import { lireHistorique, type Historique } from "@/lib/historique";
 import type { FormKind, FormValues } from "@/lib/validation";
 
 // Dépôt d'une demande de visiteur dans le back-office (étape 10.6.2) : POST /tdemandes/deposer de l'API, avec la clé du site.
@@ -11,7 +12,9 @@ import type { FormKind, FormValues } from "@/lib/validation";
 //   (send-form.ts) décide : la demande est réussie si l'e-mail OU le dépôt a réussi ;
 // - une seule exception : « exists » (R2), la même adresse a déjà utilisé l'essai gratuit : ce n'est pas une panne, c'est un refus montré à la personne ;
 // - jamais de nouvel essai : si l'API a répondu trop lentement, la demande est peut-être enregistrée, et un second envoi ferait un doublon ;
-// - le motif ne contient JAMAIS la clé ni ce que la personne a écrit (l'API ne cite que le nom des champs refusés).
+// - le motif ne contient JAMAIS la clé ni ce que la personne a écrit (l'API ne cite que le nom des champs refusés) ;
+// - quand le dépôt réussit, l'API répond aussi ce que la même adresse avait déjà demandé AVANT (R4) : « ok » le transmet dans « historique », pour que le mail à l'équipe
+//   le dise. Une réponse qui n'a pas exactement la forme attendue (ancienne API, calcul en échec) donne « ok » sans historique : le mail dira « indisponible ».
 
 /** Attente maximale de l'API. Plus longue que pour une lecture (4 s) : l'hébergement gratuit de l'API peut se réveiller lentement. */
 export const DEPOT_TIMEOUT_MS = 8000;
@@ -20,7 +23,7 @@ export const DEPOT_TIMEOUT_MS = 8000;
 export const TYPE_DEMANDE: Record<FormKind, string> = { contact: "contact", trial: "essai", demo: "demo" };
 
 /** « exists » : l'API a répondu 409 avec le code « essai_deja_utilise » (remarque R2 : un seul essai gratuit par adresse e-mail). */
-export type DepotResult = { status: "ok" } | { status: "disabled" } | { status: "exists" } | { status: "failed"; detail: string };
+export type DepotResult = { status: "ok"; historique?: Historique } | { status: "disabled" } | { status: "exists" } | { status: "failed"; detail: string };
 
 /** Code que l'API met dans le champ « errors » de sa réponse 409 quand l'adresse a déjà une demande d'essai gratuit. */
 export const CODE_ESSAI_DEJA_UTILISE = "essai_deja_utilise";
@@ -95,7 +98,16 @@ export async function deposerDemande(values: FormValues, meta: { locale: string;
   } catch (e) {
     return { status: "failed", detail: e instanceof Error ? e.message : "erreur réseau" };
   }
-  if (res.ok) return { status: "ok" };
+  if (res.ok) {
+    // La demande est enregistrée : une réponse illisible ne doit jamais la transformer en échec, on en tire seulement « pas d'historique ».
+    let historique: Historique | undefined;
+    try {
+      historique = lireHistorique(await res.json());
+    } catch {
+      historique = undefined;
+    }
+    return historique ? { status: "ok", historique } : { status: "ok" };
+  }
   if (res.status === 409 && (await essaiDejaUtilise(res.clone()))) return { status: "exists" };
   return { status: "failed", detail: await motif(res) };
 }

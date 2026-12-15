@@ -73,6 +73,32 @@ describe("deposerDemande", () => {
     expect(DEPOT_TIMEOUT_MS).toBeGreaterThanOrEqual(4000);
   });
 
+  it("201 avec l'historique de l'adresse (R4) : « ok » le transmet", async () => {
+    const historique = { total: 2, parType: { contact: 0, demo: 2, essai: 0 }, dernierType: "demo", derniereDate: "2026-12-05" };
+    fetchMock.mockResolvedValueOnce(reponse(201, { status: 201, message: "Demande enregistrée", data: historique }));
+    expect(await deposerDemande(valeurs, meta)).toEqual({ status: "ok", historique });
+  });
+
+  it("201 avec une forme inattendue ou un corps illisible : « ok » sans historique, jamais un échec (la demande est enregistrée)", async () => {
+    for (const r of [
+      reponse(201, { status: 201, data: { total: "deux" } }),
+      reponse(201, { status: 201, data: { total: 1, parType: null } }),
+      new Response("pas du json", { status: 201 }),
+      new Response(null, { status: 201 }),
+    ]) {
+      fetchMock.mockResolvedValueOnce(r);
+      const resultat = await deposerDemande(valeurs, meta);
+      expect(resultat).toEqual({ status: "ok" });
+      expect(resultat).not.toHaveProperty("historique");
+    }
+  });
+
+  it("l'historique ne contient jamais ce que la personne a écrit (il vient de l'API, mais le test garde la règle)", async () => {
+    fetchMock.mockResolvedValueOnce(reponse(201, { status: 201, data: { total: 0, parType: { demo: 0 }, dernierType: null, derniereDate: null } }));
+    const texte = JSON.stringify(await deposerDemande(valeurs, meta));
+    for (const secret of [CLE, "Rado Unique", "Club Unique", "rado.unique@exemple.mg", "Message unique"]) expect(texte).not.toContain(secret);
+  });
+
   it("est désactivé sans adresse d'API : aucun appel", async () => {
     vi.stubEnv("EFANAMBY_API_URL", "");
     expect(await deposerDemande(valeurs, meta)).toEqual({ status: "disabled" });

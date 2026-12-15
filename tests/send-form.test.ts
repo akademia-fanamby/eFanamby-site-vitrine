@@ -149,19 +149,20 @@ describe("sendForm : enregistrement dans le back-office (étape 10.6)", () => {
     expect(sendFormMail).toHaveBeenCalledTimes(1);
   });
 
-  it("e-mail et dépôt sont lancés en même temps (le second ne attend pas la fin du premier)", async () => {
-    let signaler: () => void = () => undefined;
-    const deposeAppele = new Promise<void>((resolve) => (signaler = resolve));
-    deposerDemande.mockImplementationOnce(async () => {
-      signaler();
-      return { status: "ok" };
-    });
-    // Si le dépôt n'était lancé qu'après l'e-mail, ce test resterait bloqué ici.
-    sendFormMail.mockImplementationOnce(async () => {
-      await deposeAppele;
-      return { ok: true };
-    });
-    expect(await sendForm(idle, data())).toEqual({ status: "success" });
+  it("le dépôt est fait AVANT l'e-mail pour tous les formulaires (R4 : le mail dit ce que l'API a répondu)", async () => {
+    for (const kind of ["contact", "demo", "trial"]) {
+      const ordre: string[] = [];
+      deposerDemande.mockReset().mockImplementationOnce(async () => {
+        ordre.push("depot");
+        return { status: "ok" };
+      });
+      sendFormMail.mockReset().mockImplementationOnce(async () => {
+        ordre.push("mail");
+        return { ok: true };
+      });
+      await sendForm(idle, data({ kind, ts: "" }));
+      expect(ordre, kind).toEqual(["depot", "mail"]);
+    }
   });
 
   it("si l'e-mail échoue mais que le dépôt a réussi : succès (l'équipe verra la demande dans le back-office)", async () => {
@@ -248,7 +249,7 @@ describe("sendForm : un seul essai gratuit par adresse e-mail (R2)", () => {
     for (const secret of ["Rado", "rado@exemple.mg", "Bonjour"]) expect(ligne).not.toContain(secret);
   });
 
-  it("la démo et le formulaire Contact ne sont pas limités : e-mail et dépôt restent lancés ensemble, même si l'API répond « exists »", async () => {
+  it("la démo et le formulaire Contact ne sont pas limités : dépôt et e-mail ont lieu, même si l'API répondait « exists »", async () => {
     for (const kind of ["demo", "contact"]) {
       sendFormMail.mockClear();
       deposerDemande.mockClear().mockResolvedValueOnce({ status: "exists" });
@@ -288,5 +289,60 @@ describe("sendForm : un seul essai gratuit par adresse e-mail (R2)", () => {
     await sendForm(idle, trial({ hp_note: "http://spam.example" }));
     await sendForm(idle, trial({ ts: String(Date.now() - 300) }));
     expect(deposerDemande).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendForm : le mail à l'équipe dit si l'adresse a déjà écrit (R4)", () => {
+  const historique = { total: 3, parType: { contact: 1, demo: 2, essai: 0 }, dernierType: "demo", derniereDate: "2026-12-10" };
+  const metaDuMail = () => sendFormMail.mock.calls[0][1] as { locale: string; page: string; historique?: unknown };
+
+  it("transmet à l'e-mail l'historique renvoyé par l'API", async () => {
+    deposerDemande.mockResolvedValueOnce({ status: "ok", historique });
+    expect(await sendForm(idle, data({ kind: "demo", page: "/fr/essai-gratuit" }))).toEqual({ status: "success", confirmation: true });
+    expect(sendFormMail).toHaveBeenCalledTimes(1);
+    expect(metaDuMail()).toEqual({ locale: "fr", page: "/fr/essai-gratuit", historique });
+  });
+
+  it("transmet aussi la première demande (total 0)", async () => {
+    const premiere = { total: 0, parType: { contact: 0, demo: 0, essai: 0 }, dernierType: null, derniereDate: null };
+    deposerDemande.mockResolvedValueOnce({ status: "ok", historique: premiere });
+    await sendForm(idle, data());
+    expect(metaDuMail().historique).toEqual(premiere);
+  });
+
+  it("dépôt réussi mais sans historique (ancienne API, calcul en échec) : le mail dit « indisponible »", async () => {
+    deposerDemande.mockResolvedValueOnce({ status: "ok" });
+    await sendForm(idle, data());
+    expect(metaDuMail().historique).toBe("indisponible");
+  });
+
+  it("dépôt en échec : le mail part quand même, avec « indisponible »", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    deposerDemande.mockResolvedValueOnce({ status: "failed", detail: "fetch failed" });
+    expect(await sendForm(idle, data())).toEqual({ status: "success" });
+    expect(metaDuMail().historique).toBe("indisponible");
+  });
+
+  it("dépôt désactivé (pas d'API configurée) : aucune ligne d'historique dans le mail", async () => {
+    await sendForm(idle, data());
+    expect(metaDuMail().historique).toBeUndefined();
+  });
+
+  it("les demandes de démo répétées ne sont jamais refusées : chaque envoi dépose et envoie le mail", async () => {
+    for (let i = 0; i < 4; i++) {
+      deposerDemande.mockResolvedValueOnce({ status: "ok", historique: { ...historique, total: i } });
+      expect(await sendForm(idle, data({ kind: "demo" }))).toMatchObject({ status: "success" });
+    }
+    expect(deposerDemande).toHaveBeenCalledTimes(4);
+    expect(sendFormMail).toHaveBeenCalledTimes(4);
+    expect((sendFormMail.mock.calls[3][1] as { historique: { total: number } }).historique.total).toBe(3);
+  });
+
+  it("l'historique n'est jamais écrit dans les journaux du site (ni adresse, ni nom, ni message)", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    deposerDemande.mockResolvedValueOnce({ status: "ok", historique });
+    await sendForm(idle, data({ kind: "demo" }));
+    const lignes = info.mock.calls.map((c) => String(c[0])).join("\n");
+    for (const secret of ["Rado", "rado@exemple.mg", "Bonjour"]) expect(lignes).not.toContain(secret);
   });
 });

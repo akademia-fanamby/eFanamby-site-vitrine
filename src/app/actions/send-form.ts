@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { deposerDemande, type DepotResult } from "@/lib/demande";
+import type { HistoriqueMail } from "@/lib/historique";
 import { sendConfirmationMail, sendFormMail } from "@/lib/mail";
 import { FORM_RECIPIENT } from "@/lib/site";
 import { CONFIRMED_KINDS, HONEYPOT_FIELD, parseForm, validate, type FieldErrors, type FormValues } from "@/lib/validation";
@@ -61,6 +62,16 @@ function maskEmail(email: string): string {
   return `${name.slice(0, 1)}***@${domain}`;
 }
 
+/**
+ * Ce que le mail à l'équipe dit de l'historique de l'adresse (R4) : l'historique renvoyé par l'API ; « indisponible » si le dépôt a échoué ou si l'API n'a pas pu le calculer ;
+ * rien du tout si le dépôt est désactivé (pas d'API configurée : il n'y a pas de base à interroger).
+ */
+function historiquePourLeMail(depot: DepotResult): HistoriqueMail | undefined {
+  if (depot.status === "ok") return depot.historique ?? "indisponible";
+  if (depot.status === "failed") return "indisponible";
+  return undefined;
+}
+
 export async function sendForm(_previous: FormState, formData: FormData): Promise<FormState> {
   const values = parseForm(formData);
 
@@ -88,23 +99,19 @@ export async function sendForm(_previous: FormState, formData: FormData): Promis
 
   const locale = String(formData.get("locale") ?? "fr").slice(0, 5);
   const page = String(formData.get("page") ?? "").slice(0, 200);
-  // Deux copies de la demande, lancées EN MÊME TEMPS (la personne n'attend que la plus lente) : l'e-mail à l'équipe, et l'enregistrement
-  // dans le back-office (page « Demandes », étape 10.6). Elles sont indépendantes : la demande est réussie si AU MOINS UNE a réussi.
-  // Exception (remarque R2, un seul essai gratuit par adresse e-mail) : pour un ESSAI on dépose d'abord, car l'API peut répondre « cette adresse a déjà eu
-  // son essai » ; dans ce cas rien ne part à l'équipe. Si l'API ne répond pas, ou n'est pas configurée, on envoie l'e-mail comme avant (sans contrôle).
-  let result: Awaited<ReturnType<typeof sendFormMail>>;
-  let depot: DepotResult;
-  if (values.kind === "trial") {
-    depot = await deposerDemande(values, { locale, page });
-    if (depot.status === "exists") {
-      // Aucune donnée personnelle dans cette ligne.
-      console.info("[form] trial : refusé, cette adresse a déjà utilisé l'essai gratuit. Aucun e-mail envoyé, rien enregistré.");
-      return { status: "error", code: "used", values };
-    }
-    result = await sendFormMail(values, { locale, page });
-  } else {
-    [result, depot] = await Promise.all([sendFormMail(values, { locale, page }), deposerDemande(values, { locale, page })]);
+  // Deux copies de la demande : l'enregistrement dans le back-office (page « Demandes », étape 10.6) et l'e-mail à l'équipe. Elles sont indépendantes :
+  // la demande est réussie si AU MOINS UNE a réussi. Mais le dépôt se fait TOUJOURS EN PREMIER, pour deux raisons :
+  //  - R2 (un seul essai gratuit par adresse e-mail) : pour un ESSAI l'API peut répondre « cette adresse a déjà eu son essai » ; dans ce cas rien ne part à l'équipe ;
+  //  - R4 : l'API répond aussi ce que la même adresse avait déjà demandé avant, et le mail à l'équipe le dit en première ligne.
+  // La personne attend donc le dépôt puis le mail, l'un après l'autre (avant R4, Contact et Démo les lançaient en même temps). Si l'API ne répond pas, ou n'est pas
+  // configurée, on envoie l'e-mail comme avant : sans contrôle d'essai, et avec « Historique indisponible » (ou sans ligne si l'API n'est pas configurée).
+  const depot: DepotResult = await deposerDemande(values, { locale, page });
+  if (values.kind === "trial" && depot.status === "exists") {
+    // Aucune donnée personnelle dans cette ligne.
+    console.info("[form] trial : refusé, cette adresse a déjà utilisé l'essai gratuit. Aucun e-mail envoyé, rien enregistré.");
+    return { status: "error", code: "used", values };
   }
+  const result = await sendFormMail(values, { locale, page, historique: historiquePourLeMail(depot) });
   const dryRun = process.env.MAIL_DRY_RUN === "1";
   if (depot.status === "ok") {
     console.info(`[form] ${values.kind} : demande enregistrée dans le back-office (page Demandes).`);

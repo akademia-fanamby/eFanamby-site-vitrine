@@ -3,6 +3,7 @@ import nodemailer from "nodemailer";
 import { DEFAULT_LOCALE, hasLocale, isOpen, type Locale } from "@/i18n/config";
 import { getMessages } from "@/i18n/dictionaries";
 import { getContact } from "./coordonnees";
+import { ligneHistorique, type HistoriqueMail } from "./historique";
 import { CONTACT, FORM_RECIPIENT } from "./site";
 import type { FormKind, FormValues } from "./validation";
 
@@ -40,13 +41,15 @@ const sender = () => {
 /**
  * Envoie la demande à l'équipe e-Fanamby (SMTP).
  * Variables : SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_TO, MAIL_FROM. MAIL_DRY_RUN=1 : n'envoie rien, écrit le message dans les journaux (tests).
+ * Remarque R4 : si « historique » est donné, la première ligne du message dit si cette adresse a déjà écrit (voir lib/historique.ts) ; sans lui (dépôt désactivé), pas de ligne.
  */
-export async function sendFormMail(values: FormValues, meta: { locale: string; page: string }): Promise<MailResult> {
+export async function sendFormMail(values: FormValues, meta: { locale: string; page: string; historique?: HistoriqueMail }): Promise<MailResult> {
   const dryRun = process.env.MAIL_DRY_RUN === "1";
   const transporter = createTransport(dryRun);
   if (!transporter) return { ok: false, reason: "not-configured" };
 
   const body = [
+    ...(meta.historique ? [ligneHistorique(meta.historique), ""] : []),
     `Type de demande : ${SUBJECT[values.kind]}`,
     `Nom : ${values.name}`,
     `Structure : ${values.structure || "—"}`,

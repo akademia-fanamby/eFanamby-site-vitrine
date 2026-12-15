@@ -47,6 +47,38 @@ describe("sendFormMail", () => {
     expect(sent.text).toContain("Bonjour\nTout le monde");
   });
 
+  it("R4 : la première ligne du message dit si l'adresse a déjà écrit", async () => {
+    process.env.MAIL_DRY_RUN = "1";
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    const historique = { total: 3, parType: { contact: 1, demo: 2, essai: 0 }, dernierType: "demo", derniereDate: "2026-12-10" };
+    await sendFormMail({ ...values, kind: "demo" }, { locale: "fr", page: "/fr/essai-gratuit", historique });
+    const sent = JSON.parse(String(log.mock.calls[0][1]));
+    const lignes = String(sent.text).split("\n");
+    expect(lignes[0]).toBe("Historique de cette adresse : 3 demandes déjà reçues (2 démos, 1 message Contact). Dernière : démo, le 10/12/2026.");
+    expect(lignes[1]).toBe("");
+    expect(lignes[2]).toBe("Type de demande : Demande de démo");
+    // l'objet du mail ne change pas
+    expect(sent.subject).toBe("[e-Fanamby] Demande de démo – Rado Rakoto");
+  });
+
+  it("R4 : première demande, et « indisponible »", async () => {
+    process.env.MAIL_DRY_RUN = "1";
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    await sendFormMail(values, { locale: "fr", page: "/", historique: { total: 0, parType: { demo: 0 }, dernierType: null, derniereDate: null } });
+    await sendFormMail(values, { locale: "fr", page: "/", historique: "indisponible" });
+    expect(String(JSON.parse(String(log.mock.calls[0][1])).text).split("\n")[0]).toBe("Historique de cette adresse : première demande.");
+    expect(String(JSON.parse(String(log.mock.calls[1][1])).text).split("\n")[0]).toContain("indisponible");
+  });
+
+  it("R4 : sans historique (dépôt désactivé), le message commence comme avant, sans ligne d'historique", async () => {
+    process.env.MAIL_DRY_RUN = "1";
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    await sendFormMail(values, { locale: "fr", page: "/fr/essai-gratuit" });
+    const text = String(JSON.parse(String(log.mock.calls[0][1])).text);
+    expect(text.startsWith("Type de demande : Demande d'essai gratuit\n")).toBe(true);
+    expect(text).not.toContain("Historique");
+  });
+
   it("indique l'absence de structure et de message", async () => {
     process.env.MAIL_DRY_RUN = "1";
     const log = vi.spyOn(console, "info").mockImplementation(() => {});
