@@ -13,7 +13,9 @@ export type FormState =
   | { status: "error"; code: "invalid"; errors: FieldErrors; values: FormValues }
   | { status: "error"; code: "failed"; values: FormValues }
   // Remarque R2 : cette adresse e-mail a déjà fait une demande d'essai gratuit (l'API l'a refusée). Rien n'est envoyé ni enregistré.
-  | { status: "error"; code: "used"; values: FormValues };
+  | { status: "error"; code: "used"; values: FormValues }
+  // Remarque R3 : le nom, la structure ou le message contient un mot de la liste des mots interdits (que seule l'API connaît ; elle a refusé la demande). Rien n'est envoyé ni enregistré.
+  | { status: "error"; code: "forbidden"; values: FormValues };
 
 /** Aide au développement (jamais renvoyée en production) : pourquoi « Succès » s'affiche sans qu'aucun e-mail ne parte. */
 export type DevNote = "dry-run" | "robot-trap" | "too-fast";
@@ -102,6 +104,7 @@ export async function sendForm(_previous: FormState, formData: FormData): Promis
   // Deux copies de la demande : l'enregistrement dans le back-office (page « Demandes », étape 10.6) et l'e-mail à l'équipe. Elles sont indépendantes :
   // la demande est réussie si AU MOINS UNE a réussi. Mais le dépôt se fait TOUJOURS EN PREMIER, pour deux raisons :
   //  - R2 (un seul essai gratuit par adresse e-mail) : pour un ESSAI l'API peut répondre « cette adresse a déjà eu son essai » ; dans ce cas rien ne part à l'équipe ;
+  //  - R3 : l'API refuse un texte qui contient un mot de la liste des mots interdits (nom, structure, message), pour TOUS les formulaires ; dans ce cas rien ne part à l'équipe ;
   //  - R4 : l'API répond aussi ce que la même adresse avait déjà demandé avant, et le mail à l'équipe le dit en première ligne.
   // La personne attend donc le dépôt puis le mail, l'un après l'autre (avant R4, Contact et Démo les lançaient en même temps). Si l'API ne répond pas, ou n'est pas
   // configurée, on envoie l'e-mail comme avant : sans contrôle d'essai, et avec « Historique indisponible » (ou sans ligne si l'API n'est pas configurée).
@@ -110,6 +113,12 @@ export async function sendForm(_previous: FormState, formData: FormData): Promis
     // Aucune donnée personnelle dans cette ligne.
     console.info("[form] trial : refusé, cette adresse a déjà utilisé l'essai gratuit. Aucun e-mail envoyé, rien enregistré.");
     return { status: "error", code: "used", values };
+  }
+  if (depot.status === "forbidden") {
+    // R3, tous les formulaires : la liste des mots interdits vit dans la base et n'est lisible que par l'API (la clé du site ne la voit pas). Aucune donnée personnelle dans cette ligne,
+    // et surtout pas le mot : le site ne le connaît pas.
+    console.info(`[form] ${values.kind} : refusé, le texte contient un terme de la liste des mots interdits. Aucun e-mail envoyé, rien enregistré.`);
+    return { status: "error", code: "forbidden", values };
   }
   const result = await sendFormMail(values, { locale, page, historique: historiquePourLeMail(depot) });
   const dryRun = process.env.MAIL_DRY_RUN === "1";

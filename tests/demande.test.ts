@@ -138,6 +138,31 @@ describe("deposerDemande", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("422 avec le code « mot_interdit » : « forbidden » (R3, un mot de la liste des mots interdits), pour tous les types", async () => {
+    for (const kind of ["trial", "demo", "contact"] as const) {
+      fetchMock.mockResolvedValueOnce(reponse(422, { status: 422, message: "Demande refusée : termes non acceptés dans message", errors: "mot_interdit" }));
+      expect(await deposerDemande({ ...valeurs, kind }, meta)).toEqual({ status: "forbidden" });
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("un 422 sans le code « mot_interdit », ou illisible, reste un échec (jamais « termes non acceptés » sans que l'API l'ait dit)", async () => {
+    fetchMock.mockResolvedValueOnce(reponse(422, { status: 422, message: "Autre refus", errors: "autre_chose" }));
+    expect(await deposerDemande(valeurs, meta)).toEqual({ status: "failed", detail: "HTTP 422" });
+    fetchMock.mockResolvedValueOnce(new Response("<html>Unprocessable</html>", { status: 422 }));
+    expect(await deposerDemande(valeurs, meta)).toEqual({ status: "failed", detail: "HTTP 422" });
+    fetchMock.mockResolvedValueOnce(reponse(422));
+    expect(await deposerDemande(valeurs, meta)).toEqual({ status: "failed", detail: "HTTP 422" });
+  });
+
+  it("le code « mot_interdit » sur un autre statut que 422 n'est pas pris pour un refus", async () => {
+    for (const status of [400, 409, 500]) {
+      fetchMock.mockResolvedValueOnce(reponse(status, { message: "x", errors: "mot_interdit" }));
+      // (un 400 cite aussi le message de l'API : seul le statut compte ici)
+      expect(await deposerDemande(valeurs, meta)).toMatchObject({ status: "failed", detail: expect.stringContaining(`HTTP ${status}`) });
+    }
+  });
+
   it("409 générique de l'API (contrainte de la base) : reste un échec, jamais un « exists »", async () => {
     fetchMock.mockResolvedValueOnce(reponse(409, { status: 409, message: "Constraint violation", errors: "duplicate key" }));
     expect(await deposerDemande(valeurs, meta)).toEqual({ status: "failed", detail: "HTTP 409" });

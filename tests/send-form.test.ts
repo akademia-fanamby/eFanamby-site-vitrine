@@ -292,6 +292,59 @@ describe("sendForm : un seul essai gratuit par adresse e-mail (R2)", () => {
   });
 });
 
+describe("sendForm : liste des mots interdits (R3)", () => {
+  it("« forbidden » : message d'erreur dédié, valeurs conservées, ni mail à l'équipe ni confirmation, pour les 3 formulaires", async () => {
+    for (const kind of ["contact", "demo", "trial"]) {
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+      deposerDemande.mockClear().mockResolvedValueOnce({ status: "forbidden" });
+      const r = await sendForm(idle, data({ kind, message: "Un message avec un mot interdit" }));
+      expect(r).toMatchObject({ status: "error", code: "forbidden", values: { kind, email: "rado@exemple.mg", name: "Rado", message: "Un message avec un mot interdit", consent: true } });
+      expect(deposerDemande).toHaveBeenCalledTimes(1);
+      expect(info).toHaveBeenCalledTimes(1);
+      const ligne = String(info.mock.calls[0][0]);
+      for (const secret of ["Rado", "rado@exemple.mg", "mot interdit", "Un message"]) expect(ligne).not.toContain(secret);
+      info.mockRestore();
+    }
+    expect(sendFormMail).not.toHaveBeenCalled();
+    expect(sendConfirmationMail).not.toHaveBeenCalled();
+  });
+
+  it("le dépôt est fait AVANT tout e-mail, et un refus ne laisse aucun e-mail partir même si l'envoi marcherait", async () => {
+    const ordre: string[] = [];
+    deposerDemande.mockImplementationOnce(async () => {
+      ordre.push("depot");
+      return { status: "forbidden" };
+    });
+    sendFormMail.mockImplementation(async () => {
+      ordre.push("mail");
+      return { ok: true };
+    });
+    expect(await sendForm(idle, data({ kind: "contact" }))).toMatchObject({ status: "error", code: "forbidden" });
+    expect(ordre).toEqual(["depot"]);
+  });
+
+  it("un refus compte dans la limite de 5 envois par IP (pas de contournement par essais répétés)", async () => {
+    deposerDemande.mockResolvedValue({ status: "forbidden" });
+    for (let i = 0; i < 5; i++) expect(await sendForm(idle, data())).toMatchObject({ code: "forbidden" });
+    expect(await sendForm(idle, data())).toMatchObject({ status: "error", code: "failed" });
+    expect(deposerDemande).toHaveBeenCalledTimes(5);
+  });
+
+  it("un champ invalide passe avant (« invalid »), sans appeler l'API ; le piège à robots ne dépose rien", async () => {
+    deposerDemande.mockResolvedValue({ status: "forbidden" });
+    expect(await sendForm(idle, data({ email: "pas-un-mail" }))).toMatchObject({ status: "error", code: "invalid" });
+    expect(await sendForm(idle, data({ hp_note: "http://spam.example" }))).toEqual({ status: "success" });
+    expect(deposerDemande).not.toHaveBeenCalled();
+  });
+
+  it("après un refus, une demande corrigée passe normalement", async () => {
+    deposerDemande.mockResolvedValueOnce({ status: "forbidden" }).mockResolvedValueOnce({ status: "ok" });
+    expect(await sendForm(idle, data())).toMatchObject({ code: "forbidden" });
+    expect(await sendForm(idle, data({ message: "Bonjour, une demande propre." }))).toMatchObject({ status: "success" });
+    expect(sendFormMail).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("sendForm : le mail à l'équipe dit si l'adresse a déjà écrit (R4)", () => {
   const historique = { total: 3, parType: { contact: 1, demo: 2, essai: 0 }, dernierType: "demo", derniereDate: "2026-12-10" };
   const metaDuMail = () => sendFormMail.mock.calls[0][1] as { locale: string; page: string; historique?: unknown };

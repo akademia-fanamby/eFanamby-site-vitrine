@@ -10,7 +10,8 @@ import type { FormKind, FormValues } from "@/lib/validation";
 // - désactivé tant que EFANAMBY_API_URL ou EFANAMBY_API_KEY est vide (le formulaire n'envoie alors que l'e-mail, comme avant) ;
 // - jamais bloquant et jamais bruyant pour la personne : en cas d'échec on renvoie « failed » avec un motif court, et l'appelant
 //   (send-form.ts) décide : la demande est réussie si l'e-mail OU le dépôt a réussi ;
-// - une seule exception : « exists » (R2), la même adresse a déjà utilisé l'essai gratuit : ce n'est pas une panne, c'est un refus montré à la personne ;
+// - deux exceptions : « exists » (R2), la même adresse a déjà utilisé l'essai gratuit, et « forbidden » (R3), le texte saisi contient un mot de la liste des
+//   mots interdits (que seule l'API connaît) : ce ne sont pas des pannes, ce sont des refus montrés à la personne ;
 // - jamais de nouvel essai : si l'API a répondu trop lentement, la demande est peut-être enregistrée, et un second envoi ferait un doublon ;
 // - le motif ne contient JAMAIS la clé ni ce que la personne a écrit (l'API ne cite que le nom des champs refusés) ;
 // - quand le dépôt réussit, l'API répond aussi ce que la même adresse avait déjà demandé AVANT (R4) : « ok » le transmet dans « historique », pour que le mail à l'équipe
@@ -22,20 +23,36 @@ export const DEPOT_TIMEOUT_MS = 8000;
 /** Le site dit « trial », la base (table des types de demande) dit « essai » ; « contact » et « demo » sont identiques. */
 export const TYPE_DEMANDE: Record<FormKind, string> = { contact: "contact", trial: "essai", demo: "demo" };
 
-/** « exists » : l'API a répondu 409 avec le code « essai_deja_utilise » (remarque R2 : un seul essai gratuit par adresse e-mail). */
-export type DepotResult = { status: "ok"; historique?: Historique } | { status: "disabled" } | { status: "exists" } | { status: "failed"; detail: string };
+/**
+ * « exists » : l'API a répondu 409 avec le code « essai_deja_utilise » (remarque R2 : un seul essai gratuit par adresse e-mail).
+ * « forbidden » : l'API a répondu 422 avec le code « mot_interdit » (remarque R3 : le nom, la structure ou le message contient un terme de la liste des mots interdits).
+ */
+export type DepotResult =
+  | { status: "ok"; historique?: Historique }
+  | { status: "disabled" }
+  | { status: "exists" }
+  | { status: "forbidden" }
+  | { status: "failed"; detail: string };
 
 /** Code que l'API met dans le champ « errors » de sa réponse 409 quand l'adresse a déjà une demande d'essai gratuit. */
 export const CODE_ESSAI_DEJA_UTILISE = "essai_deja_utilise";
+
+/** Code que l'API met dans le champ « errors » de sa réponse 422 quand le texte saisi contient un mot interdit (R3). */
+export const CODE_MOT_INTERDIT = "mot_interdit";
 
 /**
  * Le 409 est-il bien « essai déjà utilisé » ? L'API renvoie aussi un 409 générique quand une contrainte de la base est violée (« Constraint violation »),
  * qui n'a pas ce code : celui-là reste un échec de dépôt, jamais une erreur montrée à la personne.
  */
 async function essaiDejaUtilise(res: Response): Promise<boolean> {
+  return porteLeCode(res, CODE_ESSAI_DEJA_UTILISE);
+}
+
+/** Le corps de la réponse porte-t-il ce code dans « errors » ? Une réponse illisible n'en porte aucun. */
+async function porteLeCode(res: Response, code: string): Promise<boolean> {
   try {
     const json: unknown = await res.json();
-    return (json as { errors?: unknown } | null)?.errors === CODE_ESSAI_DEJA_UTILISE;
+    return (json as { errors?: unknown } | null)?.errors === code;
   } catch {
     return false;
   }
@@ -109,5 +126,7 @@ export async function deposerDemande(values: FormValues, meta: { locale: string;
     return historique ? { status: "ok", historique } : { status: "ok" };
   }
   if (res.status === 409 && (await essaiDejaUtilise(res.clone()))) return { status: "exists" };
+  // Un 422 sans le code « mot_interdit » (ou illisible) reste un échec de dépôt : on ne montre jamais « termes non acceptés » sans que l'API l'ait dit.
+  if (res.status === 422 && (await porteLeCode(res.clone(), CODE_MOT_INTERDIT))) return { status: "forbidden" };
   return { status: "failed", detail: await motif(res) };
 }

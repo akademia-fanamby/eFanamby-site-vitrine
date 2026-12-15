@@ -41,6 +41,7 @@ export type FormLabels = {
   errorTooLong: string;
   errorConsent: string;
   errorTrialUsed: string;
+  errorForbidden: string;
   errorSummary: string;
   success: string;
   successConfirmation: string;
@@ -96,11 +97,12 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
   const errors: FieldErrors = clientErrors ?? serverErrors ?? {};
   const failed = state.status === "error" && state.code === "failed";
   const used = state.status === "error" && state.code === "used";
+  const forbidden = state.status === "error" && state.code === "forbidden";
   const values = state.status === "error" ? state.values : null;
   const errorCount = Object.keys(errors).length;
 
   // Après une erreur renvoyée par le serveur : le focus va au résumé, puis chaque champ en erreur est annoncé.
-  // Idem quand l'API répond « cette adresse a déjà eu son essai gratuit » (R2) : sans le focus, le message, en haut du formulaire, resterait hors de l'écran sur mobile.
+  // Idem quand l'API répond « cette adresse a déjà eu son essai gratuit » (R2) ou « ce texte contient un terme non accepté » (R3) : sans le focus, le message, en haut du formulaire, resterait hors de l'écran sur mobile.
   useEffect(() => {
     if (state.status === "error" && state.code !== "failed") summaryRef.current?.focus();
   }, [state]);
@@ -163,7 +165,7 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
         </fieldset>
       )}
 
-      {(errorCount > 0 || failed || used) && (
+      {(errorCount > 0 || failed || used || forbidden) && (
         <p ref={summaryRef} tabIndex={-1} role="alert" className="mb-5 mt-0 rounded-[10px] bg-[#ff9b9b]/15 px-4 py-3 text-[14px] leading-[1.4] text-[#ffb3b3] outline-none">
           {failed ? (
             <>
@@ -175,6 +177,8 @@ export function RequestForm({ variant, locale, pageHref, privacyHref, recipient,
             </>
           ) : used ? (
             t.errorTrialUsed
+          ) : forbidden ? (
+            t.errorForbidden
           ) : (
             t.errorSummary
           )}

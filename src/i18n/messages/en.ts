@@ -308,6 +308,7 @@ export const en: Messages = {
     errorTooLong: "This text is too long.",
     errorConsent: "Please tick the box to send your request.",
     errorTrialUsed: "This email address has already used the free trial. You can request a demo or write to us from the Contact page.",
+    errorForbidden: "The text you entered contains terms we do not accept. Please rephrase it.",
     errorSummary: "The form contains errors. Please correct the highlighted fields.",
     success: "Thank you, your message has been sent. We will get back to you.",
     successConfirmation: "A confirmation email has just been sent to you (please check your spam folder).",
