@@ -215,7 +215,9 @@ describe("lecture dans l'API", () => {
   ])("secours : %s", (_nom, reponse) => {
     it("garde le menu du code et ne plante pas", async () => {
       process.env.EFANAMBY_API_URL = "https://api.exemple.test/efanamby-v";
-      fetchMock.mockResolvedValue(reponse());
+      // Une réponse neuve à chaque appel : un « Response » ne se lit qu'une fois (depuis l'étape 15.3, une ligne qui vise une clé inconnue
+      // fait lire aussi la liste des pages libres).
+      fetchMock.mockImplementation(async () => reponse());
       const { getMenu, defaultMenu } = await load();
       expect(await getMenu("fr", t)).toEqual(defaultMenu("fr", t));
       expect(console.warn).toHaveBeenCalledTimes(1);

@@ -4,6 +4,7 @@ import { LIVE_LOCALES, LOCALE_INFO, hasLocale, type Locale } from "@/i18n/config
 import { getMessages } from "@/i18n/dictionaries";
 import type { Messages } from "@/i18n/types";
 import { estIndexable, estPubliee, getPages } from "./pages";
+import { getDisponibles, type PageLibreDisponible } from "./pages-libres";
 import { PAGES, SITE_NAME, type PageKey } from "./site";
 
 export type PageProps = { params: Promise<{ lang: string }> };
@@ -43,4 +44,30 @@ export async function buildMetadata(params: PageProps["params"], page: PageKey, 
     // Une page qui définit « openGraph » remplace celui du layout : on répète donc le nom du site, la langue et le type.
     openGraph: { title: seoTitle, description: seoDescription, url: `/${lang}${PAGES[page]}`, siteName: SITE_NAME, locale: LOCALE_INFO[lang].ogLocale, type: "website" },
   };
+}
+
+/**
+ * Titre, description, adresse canonique et alternatives de langue d'une page libre (étape 15.3). « langues » : les langues relues où la
+ * page existe (une page libre n'est pas toujours rédigée partout : on n'annonce aux moteurs que les langues où elle existe).
+ * « x-default » : le français quand la page y existe, sinon la première langue où elle existe. Une page non indexable reçoit « noindex ».
+ */
+export function metadataLibre(lang: Locale, page: PageLibreDisponible, langues: readonly Locale[]): Metadata {
+  const adresse = `/${lang}${page.slug}`;
+  const languages: Record<string, string> = Object.fromEntries(langues.map((l) => [l, `/${l}${page.slug}`]));
+  const parDefaut = langues.includes("fr") ? "fr" : langues[0];
+  if (parDefaut) languages["x-default"] = `/${parDefaut}${page.slug}`;
+  const description = page.description ?? undefined;
+  return {
+    title: page.titre,
+    description,
+    alternates: { canonical: adresse, languages },
+    ...(page.indexable ? {} : { robots: { index: false, follow: true } }),
+    openGraph: { title: page.titre, description, url: adresse, siteName: SITE_NAME, locale: LOCALE_INFO[lang].ogLocale, type: "website" },
+  };
+}
+
+/** Les langues relues dans lesquelles la page libre existe. */
+export async function languesDeLaPageLibre(cle: string): Promise<Locale[]> {
+  const parLangue = await Promise.all(LIVE_LOCALES.map((l) => getDisponibles(l)));
+  return LIVE_LOCALES.filter((_, i) => parLangue[i].has(cle));
 }

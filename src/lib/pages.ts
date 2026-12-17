@@ -99,6 +99,9 @@ const fetchRows = cache((locale: Locale): Promise<unknown[] | null> =>
   }),
 );
 
+/** Les lignes brutes de v_page dans la langue (partagées avec lib/pages-libres.ts : une seule lecture par langue et par requête). */
+export const lignesDePages = fetchRows;
+
 const reported = new Set<Locale>();
 const refuseesSignalees = new Set<string>();
 const adressesSignalees = new Set<string>();

@@ -5,6 +5,7 @@ import { lireVue } from "./api-vue";
 import type { BlocLu } from "./blocs";
 import { safeExternal } from "./liens";
 import { estPubliee, getPages, type Pages } from "./pages";
+import { adresseLibreValide, getLiensLibres } from "./pages-libres";
 import { path } from "./paths";
 import { PAGES, type PageKey } from "./site";
 
@@ -72,8 +73,16 @@ function cleDePage(chemin: string): PageKey | null {
 /**
  * L'adresse complète d'un bouton, « cachee » si elle pointe vers une page non publiée, ou null si elle est refusée.
  * « /tarifs » devient « /fr/tarifs » ; « /essai-gratuit?formule=demo » et « /references#faq » gardent leur requête et leur ancre.
+ * « libres » (étape 15.3) : les pages libres publiées, par adresse (« /partenaires »), avec « true » quand la page existe dans la langue
+ * (lib/pages-libres.ts). Un bouton vers une page libre absente de la langue est caché ; vers une adresse inconnue, il est refusé. Sans ce
+ * paramètre, seules les 9 pages du code sont reconnues (comme avant l'étape 15.3).
  */
-export function resoudreLien(locale: Locale, lien: unknown, pages: Pages | null): { href: string; externe: boolean } | "cachee" | null {
+export function resoudreLien(
+  locale: Locale,
+  lien: unknown,
+  pages: Pages | null,
+  libres?: ReadonlyMap<string, boolean>,
+): { href: string; externe: boolean } | "cachee" | null {
   if (typeof lien !== "string") return null;
   const v = lien.trim();
   if (v === "" || v.length > MAX_LIEN) return null;
@@ -100,9 +109,23 @@ export function resoudreLien(locale: Locale, lien: unknown, pages: Pages | null)
   if (requete !== "" && !REQUETE.test(requete)) return null;
   const chemin = reste.length > 1 ? reste.replace(/\/+$/, "") : reste;
   const cle = cleDePage(chemin);
-  if (cle === null) return null;
+  if (cle === null) {
+    const dispo = libres?.get(chemin);
+    if (dispo === undefined) return null;
+    return dispo ? { href: `/${locale}${chemin}${requete}${ancre}`, externe: false } : "cachee";
+  }
   if (!estPubliee(pages, cle)) return "cachee";
   return { href: `${path(locale, cle)}${requete}${ancre}`, externe: false };
+}
+
+/** Vrai si l'adresse d'un bouton a la forme d'une page libre (« /partenaires », avec ou sans requête ni ancre) qui n'est pas l'une des 9 pages du code. */
+export function viseUnePageLibre(lien: unknown): boolean {
+  if (typeof lien !== "string") return false;
+  let chemin = lien.trim();
+  if (!chemin.startsWith("/") || chemin.startsWith("//")) return false;
+  chemin = chemin.split("#")[0].split("?")[0];
+  if (chemin.length > 1) chemin = chemin.replace(/\/+$/, "");
+  return cleDePage(chemin) === null && adresseLibreValide(chemin);
 }
 
 export type ResultatBoutons = {
@@ -116,7 +139,7 @@ export type ResultatBoutons = {
 };
 
 /** Les boutons d'un bloc dans la langue demandée, triés par ordre. Les lignes inutilisables sont ignorées (et listées). */
-export function buildBoutons(locale: Locale, blocId: number, rows: unknown[], pages: Pages | null): ResultatBoutons {
+export function buildBoutons(locale: Locale, blocId: number, rows: unknown[], pages: Pages | null, libres?: ReadonlyMap<string, boolean>): ResultatBoutons {
   const boutons: BoutonLu[] = [];
   const refuses: string[] = [];
   let vus = 0;
@@ -138,7 +161,7 @@ export function buildBoutons(locale: Locale, blocId: number, rows: unknown[], pa
       refuses.push(`${r.id} (libellé ${libelle === "" ? "vide dans cette langue" : "trop long"})`);
       continue;
     }
-    const adresse = resoudreLien(locale, r.lien, pages);
+    const adresse = resoudreLien(locale, r.lien, pages, libres);
     if (adresse === "cachee") {
       caches++;
       continue;
@@ -190,8 +213,10 @@ export async function getBoutons(locale: Locale, bloc: BlocLu | null, secours: r
   if (!bloc) return secours;
   const rows = await fetchRows(locale);
   if (!rows) return secours;
-  const pages = await getPages(locale);
-  const { boutons, refuses, vus, caches } = buildBoutons(locale, bloc.id, rows, pages);
+  const aDesLiensLibres = rows.some((r) => typeof r === "object" && r !== null && (r as { blocId?: unknown }).blocId === bloc.id && viseUnePageLibre((r as { lien?: unknown }).lien));
+  // Les pages libres ne sont lues que si un bouton du bloc vise l'une d'elles : sinon, aucune requête de plus qu'avant l'étape 15.3.
+  const [pages, libres] = await Promise.all([getPages(locale), aDesLiensLibres ? getLiensLibres(locale) : undefined]);
+  const { boutons, refuses, vus, caches } = buildBoutons(locale, bloc.id, rows, pages, libres);
   if (refuses.length > 0) {
     const cle = `${locale}/${bloc.id}/${refuses.join(",")}`;
     if (!signales.has(cle)) {

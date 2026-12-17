@@ -4,6 +4,7 @@ import type { Locale } from "@/i18n/config";
 import type { Messages } from "@/i18n/types";
 import { avertir, lireVue } from "./api-vue";
 import { safeExternal } from "./liens";
+import { getDisponibles, type PageLibreDisponible } from "./pages-libres";
 import { path } from "./paths";
 import { NAV_KEYS, PAGES, type PageKey } from "./site";
 
@@ -61,8 +62,21 @@ function isPageKey(value: unknown): value is PageKey {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(PAGES, value);
 }
 
-/** Construit le menu à partir des lignes de l'API (la langue demandée). Les lignes inutilisables sont ignorées. */
-export function buildMenu(locale: Locale, t: Messages, rows: unknown[]): Menu {
+/** Vrai si une ligne du menu vise une page qui n'est pas l'une des 9 du code (donc une page libre, ou une ligne à ignorer). */
+export function aDesPagesLibres(rows: readonly unknown[]): boolean {
+  return rows.some((row) => {
+    const cle = typeof row === "object" && row !== null ? (row as { pageCle?: unknown }).pageCle : undefined;
+    return typeof cle === "string" && !isPageKey(cle);
+  });
+}
+
+/**
+ * Construit le menu à partir des lignes de l'API (la langue demandée). Les lignes inutilisables sont ignorées.
+ * « libres » (étape 15.3) : les pages libres qui existent dans la langue, par clé (lib/pages-libres.ts). Un lien vers une page libre n'est
+ * gardé que si elle y figure : une page libre sans titre ou sans section dans la langue disparaît du menu de cette langue. Sans ce
+ * paramètre, les liens vers des pages libres sont ignorés (comme avant l'étape 15.3).
+ */
+export function buildMenu(locale: Locale, t: Messages, rows: unknown[], libres?: ReadonlyMap<string, PageLibreDisponible>): Menu {
   const groups = new Map<string, { ordre: number; link: MenuLink }[]>();
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
@@ -74,6 +88,10 @@ export function buildMenu(locale: Locale, t: Messages, rows: unknown[]): Menu {
     let link: MenuLink | null = null;
     if (isPageKey(r.pageCle)) {
       link = internal(locale, t, r.pageCle, libelle);
+    } else if (typeof r.pageCle === "string" && libres?.has(r.pageCle)) {
+      const libre = libres.get(r.pageCle)!;
+      // Sans libellé dans cette langue, le titre de la page (celui des moteurs de recherche) sert de libellé.
+      link = { href: `/${locale}${libre.slug}`, label: libelle || libre.titre, external: false };
     } else {
       const url = safeExternal(r.lienExterne);
       // Un lien vers un autre site n'a pas de libellé de secours : sans libellé, on l'ignore.
@@ -117,7 +135,9 @@ const reported = new Set<Locale>();
 export async function getMenu(locale: Locale, t: Messages): Promise<Menu> {
   const rows = await fetchRows(locale);
   if (!rows) return defaultMenu(locale, t);
-  const menu = buildMenu(locale, t, rows);
+  // Les pages libres ne sont lues que si le menu a un lien vers l'une d'elles : sans cela, le menu coûte une seule requête, comme avant l'étape 15.3.
+  const libres = aDesPagesLibres(rows) ? await getDisponibles(locale) : undefined;
+  const menu = buildMenu(locale, t, rows, libres);
   const total = menu.header.length + (menu.button ? 1 : 0) + menu.footer.length + menu.legal.length;
   // Des lignes reçues mais aucune utilisable : le menu de l'API est inutilisable, on ne laisse pas le site sans navigation.
   if (total === 0) {

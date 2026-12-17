@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { Locale } from "@/i18n/config";
 import { avertir, lireVue } from "./api-vue";
 import { MAX_TEXTE_RICHE } from "./texte-riche";
-import { PAGES, type PageKey } from "./site";
+import type { PageKey } from "./site";
 
 // Blocs des pages (étape 10.4.1) : le contenu d'une page décrit dans le back-office, bloc après bloc (T bloc : type, ordre, statut,
 // textes). Les premières familles servies sont le « texte riche » des pages juridiques (10.4.1) et les questions fréquentes
@@ -34,18 +34,17 @@ const MAX_TITRE = 300;
 const MAX_ACCENT = 100;
 const MAX_VARIANTE = 40;
 
-function isPageKey(value: unknown): value is PageKey {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(PAGES, value);
-}
-
 function texteBrut(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
   if (value.length > max) return null;
   return value.trim() === "" ? null : value;
 }
 
-/** Les blocs d'une page dans la langue demandée, triés par ordre. Les lignes inutilisables sont ignorées (et comptées). */
-export function buildBlocs(locale: Locale, pageCle: PageKey, rows: unknown[]): { blocs: BlocLu[]; refuses: number } {
+/**
+ * Les blocs d'une page dans la langue demandée, triés par ordre. Les lignes inutilisables sont ignorées (et comptées).
+ * « pageCle » est la clé d'une des 9 pages du code ou, depuis l'étape 15.3, celle d'une page libre créée dans le back-office (lib/pages-libres.ts).
+ */
+export function buildBlocs(locale: Locale, pageCle: string, rows: unknown[]): { blocs: BlocLu[]; refuses: number } {
   const blocs: BlocLu[] = [];
   let refuses = 0;
   for (const row of rows) {
@@ -53,7 +52,7 @@ export function buildBlocs(locale: Locale, pageCle: PageKey, rows: unknown[]): {
     const r = row as { id?: unknown; pageCle?: unknown; ordre?: unknown; type?: unknown; variante?: unknown; langue?: unknown; titre?: unknown; accent?: unknown; texte?: unknown };
     // Si l'API ignorait un filtre, on ne garde que la bonne page et la bonne langue.
     if (typeof r.langue === "string" && r.langue !== locale) continue;
-    if (!isPageKey(r.pageCle) || r.pageCle !== pageCle) continue;
+    if (r.pageCle !== pageCle) continue;
     if (typeof r.type !== "string" || r.type.length === 0 || r.type.length > 40) {
       refuses++;
       continue;

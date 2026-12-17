@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { hrefDeLangue, type LanguesDesPagesLibres } from "@/lib/selecteur-langue";
 import { CaretDown } from "../icons";
 
 export type LanguageItem = { locale: string; label: string; short: string; open: boolean };
@@ -10,8 +11,11 @@ export type LanguageItem = { locale: string; label: string; short: string; open:
 /** « FR » → « Fr » : l'initiale de la langue, telle qu'affichée dans le menu mobile (tient sur une seule ligne). */
 const initials = (short: string) => short.charAt(0).toUpperCase() + short.slice(1).toLowerCase();
 
-/** Sélecteur de langue : bouton + liste de liens (la page courante est conservée). Les langues non relues sont grisées. */
-export function LanguageMenu({ current, items, label, soon, variant = "bar" }: { current: string; items: LanguageItem[]; label: string; soon: string; variant?: "bar" | "list" }) {
+/**
+ * Sélecteur de langue : bouton + liste de liens (la page courante est conservée). Les langues non relues sont grisées.
+ * « libres » (étape 15.3) : les langues où existe chaque page libre ; une langue où la page courante n'existe pas mène à l'accueil de cette langue.
+ */
+export function LanguageMenu({ current, items, label, soon, variant = "bar", libres }: { current: string; items: LanguageItem[]; label: string; soon: string; variant?: "bar" | "list"; libres?: LanguesDesPagesLibres }) {
   const pathname = usePathname() ?? `/${current}`;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -49,7 +53,7 @@ export function LanguageMenu({ current, items, label, soon, variant = "bar" }: {
           <li key={item.locale}>
             {item.open ? (
               <a
-                href={`/${item.locale}${rest}`}
+                href={hrefDeLangue(item.locale, rest, libres)}
                 lang={item.locale}
                 hrefLang={item.locale}
                 title={isList ? item.label : undefined}

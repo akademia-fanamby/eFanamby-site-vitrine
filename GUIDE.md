@@ -1,7 +1,7 @@
 # Guide d'utilisation — site vitrine e-Fanamby
 
 Pour ne pas se perdre : où est chaque chose, comment la modifier, comment vérifier que rien n'est cassé.
-Dernière mise à jour : 27/11/2026 (version v3.9). Le site est **déployé sur l'adresse de test *.vercel.app** (pas encore de nom de domaine, fermé aux moteurs de recherche) : le code du responsive, des formulaires (avec e-mail de confirmation) et des animations est fait ; le déploiement a démarré pas à pas (section 11), les essais réels (envoi Gmail, vrais téléphones, section 10) se font sur l'adresse de test.
+Dernière mise à jour : 16/12/2026 (version v4.5 : pages libres, voir « Une page libre (créée dans le back-office) » en section 3). Le site est **déployé sur l'adresse de test *.vercel.app** (pas encore de nom de domaine, fermé aux moteurs de recherche) : le code du responsive, des formulaires (avec e-mail de confirmation) et des animations est fait ; le déploiement a démarré pas à pas (section 11), les essais réels (envoi Gmail, vrais téléphones, section 10) se font sur l'adresse de test.
 
 Autres fichiers utiles : `README.md` (résumé technique), `docs/decisions.md` (ce qu'il reste à trancher), `docs/design-system-jetons.txt` (valeurs du design system), `docs/registre-images.txt` (légende et origine de chaque photo).
 
@@ -61,7 +61,8 @@ site/
 │  │  │  ├─ page.tsx            ← Accueil
 │  │  │  ├─ fonctionnalites/    ├─ tarifs/   ├─ references/
 │  │  │  ├─ contact/            ├─ essai-gratuit/
-│  │  │  └─ mentions-legales/, cgu/, confidentialite/   ← textes d'attente
+│  │  │  ├─ mentions-legales/, cgu/, confidentialite/   ← textes d'attente
+│  │  │  └─ [...rest]/          ← les PAGES LIBRES créées dans le back-office (sinon : 404)
 │  │  ├─ actions/send-form.ts   ← réception des formulaires (anti-spam)
 │  │  ├─ globals.css            ← COULEURS, polices, rayons, styles communs
 │  │  ├─ sitemap.ts, robots.ts  ← référencement
@@ -85,6 +86,8 @@ site/
 │  │  ├─ demande.ts, historique.ts ← dépôt de la demande dans le back-office (API) ; historique de l'adresse renvoyé par l'API et sa phrase dans le mail (R4)
 │  │  ├─ offres.ts              ← cartes des offres + tableau comparatif de Tarifs (lus dans le back-office ; secours : fichiers de langue)
 │  │  ├─ boutons.ts             ← boutons et liens d'appel à l'action des pages (T bouton : libellé, adresse, style, icône ; secours : boutons du code)
+│  │  ├─ pages-libres.ts        ← pages libres du back-office (étape 15.3) : lesquelles existent dans quelle langue, leurs sections, leur contenu
+│  │  ├─ selecteur-langue.ts    ← adresse du sélecteur de langue (une page libre absente d'une langue mène à l'accueil de cette langue)
 │  │  └─ page.ts, paths.ts      ← aides pour les pages
 │  └─ proxy.ts                  ← redirection vers la bonne langue (adresse sans langue → /fr, /en…)
 ├─ tests/                       ← tests unitaires (rapides)
@@ -205,6 +208,17 @@ La page Références ne contient plus le témoignage du Coach Lalaina (COSFA) : 
 4. Pied de page : `components/layout/footer.tsx`.
 5. Référencement : ajouter la clé dans `INDEXED` de `src/app/sitemap.ts` (sinon la page n'est pas dans le sitemap).
 6. `npm run verify` puis `npm run test:e2e` : les tests de navigation prennent la nouvelle page automatiquement.
+
+### Une page libre (créée dans le back-office)
+Depuis la v4.5 (étape 15.3), une page peut être ajoutée **sans toucher au code** : on la crée dans le back-office (« Pages du site » → « Nouvelle page »), puis on lui ajoute ses sections dans « Contenu des pages ». Le site la construit tout seul : `src/app/[lang]/[...rest]/page.tsx` lit `src/lib/pages-libres.ts`, et `src/components/sections/page-libre.tsx` dessine les six familles de sections (bandeau, texte libre, cartes dépliables, chiffres, questions fréquentes, appel à l'action) dans l'ordre choisi là-bas.
+- **Adresse** : un seul niveau (`/partenaires`), choisie à la création, jamais modifiée ensuite. Les 9 pages du code gardent leur dossier et leurs textes : **rien ne change pour elles**.
+- **Existe dans une langue** seulement si son **titre pour les moteurs de recherche** y est rédigé **et** si au moins une section **publiée** y a son texte principal (le texte pour un texte libre, le titre pour les autres familles). Sinon : 404 dans cette langue, et la page disparaît du menu, du plan du site et des alternatives de langue de cette langue. Dans le sélecteur de langue, la langue concernée mène à **l'accueil** de cette langue.
+- **Brouillon, archivée, adresse inconnue, adresse à plusieurs niveaux** : 404. Une page libre n'a **aucun texte de secours** dans le code : si l'API est éteinte, elle n'existe pas (les 9 pages du code, elles, s'affichent toujours).
+- **En-tête de la page** : si la première section est un bandeau, son titre est le titre H1 ; sinon l'en-tête marine porte le titre de la page. Un bandeau placé plus bas s'affiche comme un bloc marine au milieu de la page.
+- **Menu et boutons** : un lien de menu ou un bouton peut viser une page libre. Il n'apparaît que dans les langues où elle existe. Un bouton s'écrit avec l'adresse de la page (`/partenaires`).
+- **Référencement** : titre et description de la base, adresse canonique, alternatives de langue (hreflang) **seulement pour les langues où la page existe**, `noindex` si la case « indexable » est décochée, présence dans le plan du site si elle est cochée.
+- **Limite connue** : un visiteur qui tape une adresse **sans langue** dont le début est `api`, `images`, `logo`, `favicon`, `sitemap` ou `robots` (par exemple `/images-de-match`) n'est pas redirigé vers `/fr/…` (règle de `src/proxy.ts`) ; les liens du site portent toujours la langue.
+- Tests : `tests/pages-libres.test.ts` (adresses, langues, sections, menu, boutons, sélecteur, métadonnées).
 
 ### Ouvrir ou refermer une langue
 **Depuis le 20/11, anglais, malgache et espagnol sont ouverts** (`live: true` dans `src/i18n/config.ts`), sur décision de la stagiaire, **sans relecture par un locuteur natif** : `npm run check:launch` le rappelle (« à valider »). Pour refermer une langue en urgence : repasser son `live` à `false` et redéployer ; elle répond alors 404, quitte le sitemap et le sélecteur l'affiche « bientôt ». Attention : le test `tests/i18n.test.ts` et les tests de production (`e2e/prod.spec.ts`) attendent quatre langues ouvertes et devront être ajustés.

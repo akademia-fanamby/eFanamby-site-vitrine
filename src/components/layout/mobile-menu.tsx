@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { LanguesDesPagesLibres } from "@/lib/selecteur-langue";
 import { Button } from "../ui/button";
 import { ArrowUpRight, CloseIcon, MenuIcon } from "../icons";
 import { LanguageMenu, type LanguageItem } from "./language-menu";
 import { NavLinks, type NavItem } from "./nav-links";
 
 /** Menu des petits écrans : bouton burger qui ouvre un panneau plein écran sous l'en-tête. */
-export function MobileMenu({ items, navLabel, openLabel, closeLabel, trial, locale, languages, languageLabel, languageSoon }: {
+export function MobileMenu({ items, navLabel, openLabel, closeLabel, trial, locale, languages, languageLabel, languageSoon, libres }: {
   items: NavItem[];
   navLabel: string;
   openLabel: string;
@@ -18,6 +19,8 @@ export function MobileMenu({ items, navLabel, openLabel, closeLabel, trial, loca
   languages: LanguageItem[];
   languageLabel: string;
   languageSoon: string;
+  /** Les langues où existe chaque page libre (étape 15.3) : voir lib/selecteur-langue.ts. */
+  libres?: LanguesDesPagesLibres;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -49,7 +52,7 @@ export function MobileMenu({ items, navLabel, openLabel, closeLabel, trial, loca
                   {trial.label}
                 </Button>
               )}
-              <LanguageMenu current={locale} items={languages} label={languageLabel} soon={languageSoon} variant="list" />
+              <LanguageMenu current={locale} items={languages} label={languageLabel} soon={languageSoon} variant="list" libres={libres} />
             </div>
             <NavLinks
               items={items}
