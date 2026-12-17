@@ -376,3 +376,63 @@ describe("buildMetadata : titre, description et « noindex »", () => {
     expect((m.alternates?.languages as Record<string, string>)["x-default"]).toBe("/fr/tarifs");
   });
 });
+
+// ---------- l'image de partage (étape 14.3) ----------
+
+describe("l'image de partage d'une page (étape 14.3)", () => {
+  const params = (lang: string) => Promise.resolve({ lang });
+  const secours = { title: "Titre du code", description: "Description du code" };
+  const MEDIA = "/medias/visuel_contact-0123456789ab.webp";
+  const JERSEY = "/images/maillot-academie-fanamby.webp";
+  const partage = (cle: string, fichier: unknown, largeur: unknown = 1200, hauteur: unknown = 630) => row(cle, { partageFichier: fichier, partageLargeur: largeur, partageHauteur: hauteur });
+
+  it("buildPages lit l'image de partage (envoyée ou photo du site) et l'ignore quand elle est absente ou invalide", async () => {
+    const { buildPages } = await load();
+    const { pages } = buildPages("fr", [
+      partage("contact", MEDIA),
+      partage("home", JERSEY, 1704, 581),
+      partage("pricing", "https://x.test/a.webp"),
+      partage("features", MEDIA, 0, 630),
+      row("references"),
+    ]);
+    expect(pages.get("contact")?.partage).toEqual({ src: MEDIA, width: 1200, height: 630 });
+    expect(pages.get("home")?.partage).toEqual({ src: JERSEY, width: 1704, height: 581 });
+    // Sans image ou avec une image refusée : aucune clé « partage » (les anciennes pages gardent exactement leur forme d'avant).
+    for (const cle of ["pricing", "features", "references"] as const) expect("partage" in (pages.get(cle) ?? {})).toBe(false);
+  });
+
+  it("une page qui a son image : og:image et twitter:image sont les siens", async () => {
+    process.env.EFANAMBY_API_URL = "https://api.exemple.test/efanamby-v";
+    fetchMock.mockImplementation(async () => ok([partage("home", JERSEY, 1704, 581), partage("contact", MEDIA), ...PAGES_REELLES.filter((p) => p.cle !== "home" && p.cle !== "contact")]));
+    const { buildMetadata } = await loadPageModule();
+    const m = await buildMetadata(params("fr"), "contact", secours);
+    expect((m.openGraph as { images?: unknown }).images).toEqual([{ url: MEDIA, width: 1200, height: 630 }]);
+    expect(m.twitter).toEqual({ card: "summary_large_image", title: "Titre contact (base)", description: "Description contact (base)", images: [MEDIA] });
+  });
+
+  it("une page sans image prend celle de l'Accueil", async () => {
+    process.env.EFANAMBY_API_URL = "https://api.exemple.test/efanamby-v";
+    fetchMock.mockImplementation(async () => ok([partage("home", JERSEY, 1704, 581), ...PAGES_REELLES.filter((p) => p.cle !== "home")]));
+    const { buildMetadata } = await loadPageModule();
+    const m = await buildMetadata(params("fr"), "pricing", secours);
+    expect((m.openGraph as { images?: unknown }).images).toEqual([{ url: JERSEY, width: 1704, height: 581 }]);
+    expect((m.twitter as { images?: unknown }).images).toEqual([JERSEY]);
+  });
+
+  it("l'Accueil sans image non plus : aucune balise d'image (comme avant l'étape 14.3)", async () => {
+    process.env.EFANAMBY_API_URL = "https://api.exemple.test/efanamby-v";
+    fetchMock.mockImplementation(async () => ok(PAGES_REELLES));
+    const { buildMetadata } = await loadPageModule();
+    const m = await buildMetadata(params("fr"), "pricing", secours);
+    expect("images" in (m.openGraph as object)).toBe(false);
+    expect(m.twitter).toBeUndefined();
+  });
+
+  it("sans réponse de l'API : aucune balise d'image, titre et description du code", async () => {
+    const { buildMetadata } = await loadPageModule();
+    const m = await buildMetadata(params("fr"), "pricing", secours);
+    expect("images" in (m.openGraph as object)).toBe(false);
+    expect(m.twitter).toBeUndefined();
+    expect(m.title).toBe("Titre du code");
+  });
+});

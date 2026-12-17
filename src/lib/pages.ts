@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Locale } from "@/i18n/config";
 import { avertir, lireVue } from "./api-vue";
+import { lirePartage, type ImagePartage } from "./medias";
 import { PAGES, type PageKey } from "./site";
 
 // Pages du site (étape 10.3) : quelles pages sont publiées, lesquelles les moteurs de recherche peuvent indexer, et le titre et la
@@ -26,6 +27,8 @@ export type PageInfo = {
   /** Titre pour les moteurs de recherche dans la langue demandée ; null = on garde celui des fichiers de langue. */
   titre: string | null;
   description: string | null;
+  /** L'image de partage choisie dans le back-office (étape 14.3), si elle existe et est utilisable ; absente sinon (l'Accueil sert de repli). */
+  partage?: ImagePartage;
 };
 
 /** Les pages publiées, par clé. null = l'API n'a rien donné d'utilisable : le site garde ses réglages (toutes les pages affichées). */
@@ -62,7 +65,7 @@ export function buildPages(locale: Locale, rows: unknown[]): { pages: Pages; ref
   const adresses: string[] = [];
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
-    const r = row as { cle?: unknown; langue?: unknown; slug?: unknown; indexable?: unknown; seoTitre?: unknown; seoDescription?: unknown };
+    const r = row as { cle?: unknown; langue?: unknown; slug?: unknown; indexable?: unknown; seoTitre?: unknown; seoDescription?: unknown; partageFichier?: unknown; partageLargeur?: unknown; partageHauteur?: unknown };
     // Si l'API ignorait le filtre de langue, on ne garde que la bonne.
     if (typeof r.langue === "string" && r.langue !== locale) continue;
     if (!isPageKey(r.cle)) continue;
@@ -73,11 +76,13 @@ export function buildPages(locale: Locale, rows: unknown[]): { pages: Pages; ref
     let indexable = indexableParDefaut(r.cle);
     if (typeof r.indexable === "boolean") indexable = r.indexable;
     else refusees.push(`${r.cle} (indexable)`);
+    const partage = lirePartage(r);
     pages.set(r.cle, {
       cle: r.cle,
       indexable,
       titre: texte(r.seoTitre, MAX_TITRE),
       description: texte(r.seoDescription, MAX_DESCRIPTION),
+      ...(partage ? { partage } : {}),
     });
   }
   return { pages, refusees, adresses };

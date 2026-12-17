@@ -34,6 +34,8 @@ type Lecture = {
   vide: string;
   /** Pour le message « plus de N … » quand la réponse a plusieurs pages. */
   unite: string;
+  /** true = « aucune ligne » est le cas normal (par exemple aucune galerie d'images) : l'API répond 404, on rend [] sans avertissement. */
+  videNormal?: boolean;
 };
 
 /** Les lignes renvoyées par l'API, ou null si la lecture a échoué (le motif est alors signalé une fois). */
@@ -56,6 +58,7 @@ export async function lireVue(o: Lecture): Promise<unknown[] | null> {
   }
   // L'API répond 404 « No … found » quand aucune ligne ne correspond.
   if (res.status === 404) {
+    if (o.videNormal) return [];
     avertir(o.nom, o.vide, o.secours);
     return null;
   }

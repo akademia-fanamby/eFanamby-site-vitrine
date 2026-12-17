@@ -1,7 +1,7 @@
 # Guide d'utilisation — site vitrine e-Fanamby
 
 Pour ne pas se perdre : où est chaque chose, comment la modifier, comment vérifier que rien n'est cassé.
-Dernière mise à jour : 16/12/2026 (version v4.5 : pages libres, voir « Une page libre (créée dans le back-office) » en section 3). Le site est **déployé sur l'adresse de test *.vercel.app** (pas encore de nom de domaine, fermé aux moteurs de recherche) : le code du responsive, des formulaires (avec e-mail de confirmation) et des animations est fait ; le déploiement a démarré pas à pas (section 11), les essais réels (envoi Gmail, vrais téléphones, section 10) se font sur l'adresse de test.
+Dernière mise à jour : 17/12/2026 (version v4.6 : images envoyées depuis le back-office, voir « Images envoyées depuis le back-office (v4.6) » en section 3 ; v4.5 : pages libres, voir « Une page libre (créée dans le back-office) »). Le site est **déployé sur l'adresse de test *.vercel.app** (pas encore de nom de domaine, fermé aux moteurs de recherche) : le code du responsive, des formulaires (avec e-mail de confirmation) et des animations est fait ; le déploiement a démarré pas à pas (section 11), les essais réels (envoi Gmail, vrais téléphones, section 10) se font sur l'adresse de test.
 
 Autres fichiers utiles : `README.md` (résumé technique), `docs/decisions.md` (ce qu'il reste à trancher), `docs/design-system-jetons.txt` (valeurs du design system), `docs/registre-images.txt` (légende et origine de chaque photo).
 
@@ -63,6 +63,7 @@ site/
 │  │  │  ├─ contact/            ├─ essai-gratuit/
 │  │  │  ├─ mentions-legales/, cgu/, confidentialite/   ← textes d'attente
 │  │  │  └─ [...rest]/          ← les PAGES LIBRES créées dans le back-office (sinon : 404)
+│  │  ├─ medias/[fichier]/route.ts ← sert les images ENVOYÉES depuis le back-office (/medias/nom-1a2b3c4d5e6f.webp), lues chez l'API
 │  │  ├─ actions/send-form.ts   ← réception des formulaires (anti-spam)
 │  │  ├─ globals.css            ← COULEURS, polices, rayons, styles communs
 │  │  ├─ sitemap.ts, robots.ts  ← référencement
@@ -71,7 +72,7 @@ site/
 │  │  ├─ layout/                ← en-tête, pied de page, menus, scroll-reveal.tsx (apparition au défilement)
 │  │  ├─ forms/                 ← formulaire (request-form.tsx) + libellés
 │  │  ├─ sections/              ← blocs réutilisables (bandeau d'appel, page légale, page 404)
-│  │  ├─ ui/                    ← bouton, FAQ, photo, count-up.tsx (chiffres qui « montent »)
+│  │  ├─ ui/                    ← bouton, FAQ, photo, count-up.tsx (chiffres qui « montent »), photo-media.tsx et galerie.tsx (images envoyées)
 │  │  ├─ icons.tsx              ← icônes (Phosphor)
 │  │  └─ logo.tsx
 │  ├─ i18n/
@@ -81,7 +82,8 @@ site/
 │  ├─ lib/
 │  │  ├─ site.ts                ← adresses des pages, contacts, destinataire
 │  │  ├─ images.ts              ← liste des images + dimensions
-│  │  ├─ images-blocs.ts        ← image de chaque bloc (T média de bloc : fichier, dimensions, texte alternatif ; secours : image du code)
+│  │  ├─ images-blocs.ts        ← image de chaque bloc (T média de bloc : fichier, dimensions, texte alternatif ; secours : image du code) et galeries d'images des sections
+│  │  ├─ medias.ts              ← règles des images envoyées : noms de fichier acceptés, adresse /medias/…, image de partage
 │  │  ├─ mail.ts, validation.ts ← envoi (équipe + confirmation) et contrôle des formulaires
 │  │  ├─ demande.ts, historique.ts ← dépôt de la demande dans le back-office (API) ; historique de l'adresse renvoyé par l'API et sa phrase dans le mail (R4)
 │  │  ├─ offres.ts              ← cartes des offres + tableau comparatif de Tarifs (lus dans le back-office ; secours : fichiers de langue)
@@ -165,6 +167,16 @@ L'adresse qui **reçoit** les formulaires : par défaut `CONTACT.email`, ou la v
 5. Noter la légende et l'origine (site, lien, licence) dans `docs/registre-images.txt`.
 
 **Depuis l'étape 10.4.3**, pour qu'un bloc affiche une autre image **sans toucher au code** : ranger le fichier dans `public/images/` (les points 1 à 3 ci-dessus restent utiles pour le **secours** du code), puis dans le back-office créer l'image dans T média (nom, fichier `/images/…`, largeur et hauteur réelles, texte alternatif relié à un texte) et la choisir dans la ligne de T média de bloc du bloc. Vérifier d'abord que `http://localhost:3001/images/mon-image.webp` s'ouvre : le site ne peut pas contrôler que le fichier existe.
+
+### Images envoyées depuis le back-office (v4.6)
+Depuis la v4.6 (étape 14.3), une image **envoyée** dans le back-office (écran « Images du site ») se voit sur le site **sans toucher au code ni au dossier `public/images/`**. Le fichier vit chez l'API (dossier `medias`), la base garde son nom (`/medias/mon_image-1a2b3c4d5e6f.webp`), et le site le sert par sa propre adresse `/medias/…` (`src/app/medias/[fichier]/route.ts`) : il le lit chez l'API avec la **clé du site**, qui reste sur le serveur (jamais envoyée au navigateur). Le nom du fichier est contrôlé avant tout appel (lettres minuscules, chiffres, `_`, 12 signes hexadécimaux, `.webp`, `.png` ou `.jpg`) ; le type est déduit de l'extension, jamais de ce que répond l'API ; la réponse se garde un an (le nom change quand l'image change). Un fichier absent donne 404, une API en panne 503 : **jamais mis en cache**.
+- **Un emplacement des 9 pages du code** (ordinateur de l'Accueil, carnet, but, maillot, etc.) : si le back-office y a choisi une image envoyée, elle remplace l'image du code. Si son fichier manque (disque de l'API vidé), le navigateur remet **l'image d'origine du code** (`src/components/ui/photo-media.tsx`) : la mise en page ne dépend jamais d'un fichier absent.
+- **Une galerie** : les images ajoutées à un bandeau ou à un texte libre d'une **page libre** s'affichent en grille (rôle `galerie`, 12 au plus, dans l'ordre du back-office) : une image seule en pleine largeur et à ses proportions ; deux images sur deux colonnes ; trois et plus sur trois colonnes (deux sur tablette, une sur téléphone), recadrées en 4:3. Dans un bandeau, la grille est sous le titre ; dans un texte libre, sous le texte. Une image dont le fichier manque est **masquée** et la grille se recompose ; si toutes manquent, rien ne s'affiche. Composant : `src/components/ui/galerie.tsx`.
+- **L'image de partage** d'une page (réglée dans « Pages du site ») devient `og:image` et `twitter:image` (carte `summary_large_image`) : pour les 9 pages du code comme pour les pages libres. Une page sans image propre prend celle de l'Accueil ; si l'Accueil n'en a pas non plus, aucune balise d'image n'est écrite. Code : `src/lib/page.ts` (`metadonneesPartage`).
+- **Texte alternatif** : celui de la langue de la page ; absent dans une langue, l'image s'affiche sans texte alternatif (avertissement dans le journal du serveur). Une image « décorative » n'a pas de texte alternatif.
+- **Limite connue** : sur l'offre gratuite de Render, le disque de l'API est **effacé à chaque redémarrage** : les images envoyées disparaissent (les emplacements du code retrouvent leur image d'origine, les galeries se vident). Sur le serveur définitif (VPS), le dossier `medias` doit être **sauvegardé avec la base**.
+- **À surveiller** : LinkedIn et certains réseaux sociaux ne lisent pas toujours une `og:image` au format WebP ; le back-office réduit les photos en WebP. À vérifier avec l'outil « Post Inspector » de LinkedIn une fois le site en ligne sur une adresse publique.
+- Tests : `tests/medias.test.ts`, `tests/medias-route.test.ts` (route), `tests/images-envoyees.test.ts` (emplacements et galeries), `tests/pages.test.ts` et `tests/pages-libres.test.ts` (image de partage).
 
 ### Changer le logo
 `src/components/logo.tsx` (celui qu'on voit sur le site) **et** les fichiers de `public/logo/` (favicon, usages externes). Le logo existe en deux endroits : les modifier ensemble.

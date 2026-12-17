@@ -670,3 +670,36 @@ describe("buildBlocs (étape 15.3)", () => {
     expect(buildBlocs("fr", "constructor", rows).blocs).toEqual([]);
   });
 });
+
+// ---------- l'image de partage d'une page libre (étape 14.3) ----------
+
+describe("l'image de partage d'une page libre (étape 14.3)", () => {
+  const page = { cle: "partenaires", slug: "/partenaires", indexable: true, titre: "Nos partenaires", description: "Notre réseau" };
+  const MEDIA = "/medias/partenaires-0123456789ab.webp";
+  const ACCUEIL = { src: "/images/maillot-academie-fanamby.webp", width: 1704, height: 581 };
+
+  it("buildPagesLibres lit l'image de partage (et seulement si elle est utilisable)", async () => {
+    const { buildPagesLibres } = await load();
+    const ligne = (cle: string, extra: Record<string, unknown>) => ({ cle, langue: "fr", slug: `/${cle}`, indexable: true, seoTitre: "T", seoDescription: "D", partageFichier: null, partageLargeur: null, partageHauteur: null, ...extra });
+    const { pages } = buildPagesLibres("fr", [
+      ligne("avec", { partageFichier: MEDIA, partageLargeur: 1200, partageHauteur: 630 }),
+      ligne("sans", {}),
+      ligne("faux", { partageFichier: "http://x.test/a.webp", partageLargeur: 1200, partageHauteur: 630 }),
+    ]);
+    expect(pages.find((p) => p.cle === "avec")?.partage).toEqual({ src: MEDIA, width: 1200, height: 630 });
+    expect("partage" in (pages.find((p) => p.cle === "sans") ?? {})).toBe(false);
+    expect("partage" in (pages.find((p) => p.cle === "faux") ?? {})).toBe(false);
+  });
+
+  it("metadataLibre : l'image de la page, sinon celle de l'Accueil, sinon aucune", async () => {
+    const { metadataLibre } = await load();
+    const propre = metadataLibre("fr", { ...page, partage: { src: MEDIA, width: 1200, height: 630 } }, ["fr"], ACCUEIL);
+    expect((propre.openGraph as { images?: unknown }).images).toEqual([{ url: MEDIA, width: 1200, height: 630 }]);
+    expect(propre.twitter).toEqual({ card: "summary_large_image", title: "Nos partenaires", description: "Notre réseau", images: [MEDIA] });
+    const repli = metadataLibre("fr", page, ["fr"], ACCUEIL);
+    expect((repli.openGraph as { images?: unknown }).images).toEqual([{ url: ACCUEIL.src, width: 1704, height: 581 }]);
+    const aucune = metadataLibre("fr", page, ["fr"]);
+    expect("images" in (aucune.openGraph as object)).toBe(false);
+    expect(aucune.twitter).toBeUndefined();
+  });
+});

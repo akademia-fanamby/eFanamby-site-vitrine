@@ -5,6 +5,7 @@ import { lireVue } from "./api-vue";
 import { buildBlocs, type BlocLu } from "./blocs";
 import { getDetails } from "./details";
 import { getElements } from "./elements";
+import { lirePartage, type ImagePartage } from "./medias";
 import { lignesDePages } from "./pages";
 import { PAGES } from "./site";
 import { parseTexteRiche } from "./texte-riche";
@@ -34,6 +35,8 @@ export type PageLibre = {
   /** Titre pour les moteurs de recherche dans la langue demandée ; null = non rédigé dans cette langue. */
   titre: string | null;
   description: string | null;
+  /** L'image de partage choisie dans le back-office (étape 14.3), si elle existe et est utilisable ; absente sinon (l'Accueil sert de repli). */
+  partage?: ImagePartage;
 };
 
 const MAX_TITRE = 200;
@@ -86,7 +89,7 @@ export function buildPagesLibres(locale: Locale, rows: unknown[]): { pages: Page
   const adresses = new Set<string>();
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
-    const r = row as { cle?: unknown; langue?: unknown; slug?: unknown; indexable?: unknown; seoTitre?: unknown; seoDescription?: unknown };
+    const r = row as { cle?: unknown; langue?: unknown; slug?: unknown; indexable?: unknown; seoTitre?: unknown; seoDescription?: unknown; partageFichier?: unknown; partageLargeur?: unknown; partageHauteur?: unknown };
     // Si l'API ignorait le filtre de langue, on ne garde que la bonne.
     if (typeof r.langue === "string" && r.langue !== locale) continue;
     if (typeof r.cle !== "string" || estCleDuCode(r.cle)) continue;
@@ -109,7 +112,8 @@ export function buildPagesLibres(locale: Locale, rows: unknown[]): { pages: Page
     else refusees.push(`${r.cle} (indexable)`);
     cles.add(r.cle);
     adresses.add(r.slug);
-    pages.push({ cle: r.cle, slug: r.slug, indexable, titre: texte(r.seoTitre, MAX_TITRE), description: texte(r.seoDescription, MAX_DESCRIPTION) });
+    const partage = lirePartage(r);
+    pages.push({ cle: r.cle, slug: r.slug, indexable, titre: texte(r.seoTitre, MAX_TITRE), description: texte(r.seoDescription, MAX_DESCRIPTION), ...(partage ? { partage } : {}) });
   }
   pages.sort((a, b) => (a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0));
   return { pages, refusees };

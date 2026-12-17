@@ -3,11 +3,13 @@ import type { Locale } from "@/i18n/config";
 import type { Messages } from "@/i18n/types";
 import type { BoutonLu } from "@/lib/boutons";
 import { cn } from "@/lib/cn";
+import type { ImageSite } from "@/lib/images";
 import type { SectionLue } from "@/lib/pages-libres";
 import { path } from "@/lib/paths";
 import { Button } from "../ui/button";
 import { CountUp } from "../ui/count-up";
 import { Faq } from "../ui/faq";
+import { Galerie } from "../ui/galerie";
 import { TexteRiche } from "../ui/texte-riche";
 import { CtaBand } from "./cta-band";
 import { FeatureCards } from "./feature-cards";
@@ -19,6 +21,8 @@ import { FeatureCards } from "./feature-cards";
 // - Si la PREMIÈRE section est un bandeau, elle devient l'en-tête marine de la page (son titre est le titre H1). Sinon l'en-tête porte le
 //   titre de la page pour les moteurs de recherche, et un bandeau placé plus bas s'affiche comme un bloc marine au milieu de la page.
 // - Le reste de la page est la « feuille » claire, section après section.
+// - Un bandeau et un texte libre peuvent avoir une GALERIE d'images (étape 14.3, onglet « Images » du back-office) : une grille sous le
+//   texte de la section (dans le bloc marine pour un bandeau). Une section sans image s'affiche comme avant.
 
 type Bandeau = Extract<SectionLue, { kind: "bandeau" }>;
 
@@ -31,7 +35,7 @@ function TitreAccent({ titre, accent, classeAccent }: { titre: string; accent: s
   );
 }
 
-function Entete({ titre, bandeau }: { titre: string; bandeau: Bandeau | null }) {
+function Entete({ titre, bandeau, galerie }: { titre: string; bandeau: Bandeau | null; galerie: readonly ImageSite[] }) {
   return (
     <section className="bg-navy pb-[72px] pt-[64px] max-md:pt-10">
       <div className="wrap">
@@ -39,12 +43,13 @@ function Entete({ titre, bandeau }: { titre: string; bandeau: Bandeau | null }) 
           {bandeau ? <TitreAccent titre={bandeau.titre} accent={bandeau.accent} classeAccent="text-green" /> : titre}
         </h1>
         {bandeau?.texte && <p className="t-body mt-6 max-w-[640px] whitespace-pre-line text-mint/85 md:text-[18px]! md:leading-[1.55]!">{bandeau.texte}</p>}
+        {bandeau && <Galerie images={galerie} className="mt-10" />}
       </div>
     </section>
   );
 }
 
-function BandeauMilieu({ s }: { s: Bandeau }) {
+function BandeauMilieu({ s, galerie }: { s: Bandeau; galerie: readonly ImageSite[] }) {
   return (
     <section className="wrap">
       <div data-reveal className="rounded-[20px] bg-navy px-10 py-12 text-mint max-md:px-6 max-md:py-10">
@@ -52,20 +57,22 @@ function BandeauMilieu({ s }: { s: Bandeau }) {
           <TitreAccent titre={s.titre} accent={s.accent} classeAccent="text-green" />
         </h2>
         {s.texte && <p className="t-body mt-4 max-w-[640px] whitespace-pre-line text-mint/85">{s.texte}</p>}
+        <Galerie images={galerie} className="mt-8" />
       </div>
     </section>
   );
 }
 
-function Section({ s, boutons }: { s: SectionLue; boutons: readonly BoutonLu[] }): ReactNode {
+function Section({ s, boutons, galerie }: { s: SectionLue; boutons: readonly BoutonLu[]; galerie: readonly ImageSite[] }): ReactNode {
   switch (s.kind) {
     case "bandeau":
-      return <BandeauMilieu s={s} />;
+      return <BandeauMilieu s={s} galerie={galerie} />;
     case "texte":
       return (
         <section className="wrap">
           {s.titre && <h2 className="t-h2 m-0 mb-6 max-w-[720px]">{s.titre}</h2>}
           <TexteRiche texte={s.texte} className="max-w-[720px]" />
+          <Galerie images={galerie} className="mt-8" />
         </section>
       );
     case "cartes":
@@ -119,18 +126,32 @@ function Section({ s, boutons }: { s: SectionLue; boutons: readonly BoutonLu[] }
 
 /**
  * Le corps d'une page libre. « titre » est le titre de la page pour les moteurs de recherche ; « boutons » donne les boutons de chaque
- * section « appel à l'action » (par numéro de section).
+ * section « appel à l'action » et « galeries » les images de chaque bandeau et texte libre (par numéro de section).
  */
-export function PageLibreCorps({ lang, t, titre, sections, boutons }: { lang: Locale; t: Messages; titre: string; sections: readonly SectionLue[]; boutons: ReadonlyMap<number, readonly BoutonLu[]> }) {
+export function PageLibreCorps({
+  lang,
+  t,
+  titre,
+  sections,
+  boutons,
+  galeries,
+}: {
+  lang: Locale;
+  t: Messages;
+  titre: string;
+  sections: readonly SectionLue[];
+  boutons: ReadonlyMap<number, readonly BoutonLu[]>;
+  galeries: ReadonlyMap<number, readonly ImageSite[]>;
+}) {
   const premiere = sections[0];
   const bandeau = premiere?.kind === "bandeau" ? premiere : null;
   const corps = bandeau ? sections.slice(1) : sections;
   return (
     <>
-      <Entete titre={titre} bandeau={bandeau} />
+      <Entete titre={titre} bandeau={bandeau} galerie={bandeau ? (galeries.get(bandeau.id) ?? []) : []} />
       <div className="sheet flex flex-col gap-[72px] pb-[96px] pt-[72px] max-md:gap-12 max-md:pt-12">
         {corps.map((s) => (
-          <Section key={s.id} s={s} boutons={boutons.get(s.id) ?? []} />
+          <Section key={s.id} s={s} boutons={boutons.get(s.id) ?? []} galerie={galeries.get(s.id) ?? []} />
         ))}
         {corps.length === 0 && (
           <div className="wrap">

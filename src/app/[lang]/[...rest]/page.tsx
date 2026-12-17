@@ -4,7 +4,10 @@ import { PageLibreCorps } from "@/components/sections/page-libre";
 import { hasLocale } from "@/i18n/config";
 import { getMessages } from "@/i18n/dictionaries";
 import { getBoutons, type BoutonLu } from "@/lib/boutons";
+import { getPages } from "@/lib/pages";
 import type { BlocLu } from "@/lib/blocs";
+import { getGalerie } from "@/lib/images-blocs";
+import type { ImageSite } from "@/lib/images";
 import { languesDeLaPageLibre, metadataLibre } from "@/lib/page";
 import { getPageLibre, lireSections } from "@/lib/pages-libres";
 
@@ -28,7 +31,9 @@ async function charger(params: Props["params"]) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, libre } = await charger(params);
-  return metadataLibre(lang, libre.page, await languesDeLaPageLibre(libre.page.cle));
+  // L'image de partage de l'Accueil sert de repli à une page libre qui n'a pas la sienne (étape 14.3).
+  const [langues, pages] = await Promise.all([languesDeLaPageLibre(libre.page.cle), getPages(lang)]);
+  return metadataLibre(lang, libre.page, langues, pages?.get("home")?.partage);
 }
 
 export default async function PageLibre({ params }: Props) {
@@ -47,5 +52,14 @@ export default async function PageLibre({ params }: Props) {
         boutons.set(s.id, await getBoutons(lang, bloc, []));
       }),
   );
-  return <PageLibreCorps lang={lang} t={t} titre={libre.page.titre} sections={sections} boutons={boutons} />;
+  // Les images de chaque bandeau et texte libre (étape 14.3) : une galerie en échec ou absente n'empêche jamais la page de s'afficher.
+  const galeries = new Map<number, readonly ImageSite[]>();
+  await Promise.all(
+    sections
+      .filter((s) => s.kind === "bandeau" || s.kind === "texte")
+      .map(async (s) => {
+        galeries.set(s.id, await getGalerie(lang, s.id));
+      }),
+  );
+  return <PageLibreCorps lang={lang} t={t} titre={libre.page.titre} sections={sections} boutons={boutons} galeries={galeries} />;
 }
